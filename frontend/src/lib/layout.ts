@@ -13,7 +13,7 @@ export function clampRightWidth(w: number, viewportWidth?: number, leftWidth?: n
 
 /** 各页签的建议最小宽（图/3D/表格类页面自动加宽；文本页保持紧凑）。 */
 export const PANEL_MIN_WIDTH: Record<string, number> = {
-  plots: 640, structure: 640, analysis: 600, catalog: 600,
+  plots: 640, structure: 640, elements: 680, analysis: 600, catalog: 600,
   data: 560, kb: 520, literature: 520, models: 520,
   spectra: 480, notebook: 480, results: 460, evidence: 460, plugins: 440,
 };

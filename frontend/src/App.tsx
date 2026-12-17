@@ -25,6 +25,7 @@ import { NotebookPanel } from "./components/panels/NotebookPanel";
 import { ModelingPanel } from "./components/panels/ModelingPanel";
 import { StructurePanel } from "./components/panels/StructurePanel";
 import { PluginsPanel } from "./components/panels/PluginsPanel";
+import { ElementsPanel } from "./components/ElementsPanel";
 import { bytesToB64 } from "./lib/base64";
 import { PANEL_MIN_WIDTH, RIGHT_W_DEFAULT, RIGHT_W_MIN, clampRightWidth, rightWidthMax } from "./lib/layout";
 import type { PanelId, Session, ToolRun, Turn } from "./lib/types";
@@ -34,7 +35,7 @@ import { Row } from "./components/shared";
 const PANEL_TABS: [PanelId, string][] = [
   ["results", "结果"], ["evidence", "证据"], ["plots", "图表"], ["catalog", "样品"],
   ["analysis", "分析"], ["kb", "知识库"], ["models", "模型"], ["data", "数据"],
-  ["structure", "结构"], ["spectra", "光谱"], ["literature", "文献"], ["notebook", "批次"], ["plugins", "插件"],
+  ["elements", "元素"], ["structure", "结构"], ["spectra", "光谱"], ["literature", "文献"], ["notebook", "批次"], ["plugins", "插件"],
 ];
 
 /* ---------------- app ---------------- */
@@ -93,6 +94,7 @@ export function App() {
     return () => window.clearInterval(id);
   }, [autoMode]); // eslint-disable-line react-hooks/exhaustive-deps
   const [panel, setPanel] = useState<PanelId>("results");
+  const [ligandPreset, setLigandPreset] = useState<string>("OA");
   // 右栏：可拖拽/键盘调宽并持久化；手动调过后不再自动覆盖（双击分隔条恢复自动）
   const [rightW, setRightW] = useState<number>(() => clampRightWidth(Number(localStorage.getItem("cdse:rightW")) || RIGHT_W_DEFAULT));
   const [rightCollapsed, setRightCollapsed] = useState<boolean>(() => localStorage.getItem("cdse:rightCollapsed") === "1");
@@ -654,7 +656,10 @@ export function App() {
                 if (activeId) setSessions((prev) => prev.map((s) => s.id === activeId ? { ...s, turns: [...s.turns, turn] } : s));
               }} />
             </TabsContent>
-            <TabsContent value="structure"><StructurePanel showToast={showToast} /></TabsContent>
+            <TabsContent value="elements">
+              <ElementsPanel showToast={showToast} onOpenLigand={(name) => { setLigandPreset(name); openPanel("structure"); }} />
+            </TabsContent>
+            <TabsContent value="structure"><StructurePanel showToast={showToast} preset={ligandPreset} /></TabsContent>
             <TabsContent value="spectra"><SpectraPanel files={files} showToast={showToast} /></TabsContent>
             <TabsContent value="literature"><LiteraturePanel files={files} plugins={plugins} showToast={showToast} /></TabsContent>
             <TabsContent value="notebook"><NotebookPanel showToast={showToast} /></TabsContent>

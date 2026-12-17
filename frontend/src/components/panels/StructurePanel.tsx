@@ -3,9 +3,10 @@ import { api } from "../../lib/api";
 import { Card, Row, SourceChip } from "../shared";
 import { Ligand3D } from "../ResultCards";
 
-/** 结构分析：输入 SMILES 或配体名 → 描述符 + 3D + 表面几何 + 配位估算。 */
-export function StructurePanel({ showToast }: { showToast: (m: string) => void }) {
-  const [input, setInput] = useState("OA");
+/** 结构分析：输入 SMILES 或配体名 → 描述符 + 3D + 表面几何 + 配位估算。preset 供元素面板跳转预设。 */
+export function StructurePanel({ showToast, preset }: { showToast: (m: string) => void; preset?: string }) {
+  const [input, setInput] = useState(preset || "OA");
+  useEffect(() => { if (preset) setInput(preset); }, [preset]);
   const [card, setCard] = useState<any>(null);
   const [coord, setCoord] = useState<any>(null);
   const [busy, setBusy] = useState(false);

@@ -24,4 +24,4 @@ export type Session = { id: string; title: string; turns: Turn[]; at: number };
 
 /** 欢迎页按「用户想干什么」分组，避免八个按钮平铺成一堆看不出差别的选项。 */
 
-export type PanelId = "results" | "evidence" | "plots" | "catalog" | "analysis" | "kb" | "models" | "data" | "structure" | "spectra" | "literature" | "notebook" | "plugins";
+export type PanelId = "results" | "evidence" | "plots" | "catalog" | "analysis" | "kb" | "models" | "data" | "elements" | "structure" | "spectra" | "literature" | "notebook" | "plugins";
