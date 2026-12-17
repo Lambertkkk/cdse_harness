@@ -1201,6 +1201,10 @@ class HarnessService:
             msg = data["choices"][0]["message"]
             messages.append(msg)
             calls = msg.get("tool_calls") or []
+            # 思维链可见性：模型返回的 reasoning_content（如有）原样透出事件流，前端折叠呈现；不合成、不改写。
+            reasoning = msg.get("reasoning_content") or msg.get("reasoning")
+            if reasoning:
+                self._emit(events, "reasoning_delta", on_event=on_event, delta=str(reasoning))
             if msg.get("content"):
                 self._emit(events, "message_delta", on_event=on_event, channel="text", delta=msg["content"])
             if not calls:

@@ -5,6 +5,8 @@ export type Turn = {
   id: string; question: string; mode: string; answer: string; tools: ToolRun[];
   elapsedMs?: number; error?: string; at: number; model?: string; kbHits?: any[];
   task?: TaskResult;
+  /** 流式事件（工具调用/思考增量/RAG），供「查询与思考」时间线渲染；只存轻量类型防存储膨胀。 */
+  events?: any[];
 };
 export type TaskResult = {
   kind: string; task: string; task_name: string; status: "need_info" | "done" | "error";

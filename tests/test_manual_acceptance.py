@@ -166,6 +166,31 @@ class TestDetectGoldenPairs(unittest.TestCase):
         self.assertIn("heuristic_screening", src_types)
 
 
+class TestReasoningVisibility(unittest.TestCase):
+    def test_reasoning_and_tool_events_are_streamed(self):
+        """思维链可见性：reasoning_content 与工具调用都进入事件流（前端时间线数据源）。"""
+        from cdse_harness.service import HarnessService
+        svc = HarnessService()
+        calls = [
+            {"choices": [{"message": {
+                "content": "我先查一下知识库确认头基。",
+                "reasoning_content": "需要比较羧酸与胺头基在 COC 中的结合。",
+                "tool_calls": [{"id": "c1", "function": {"name": "kb_search",
+                                "arguments": '{"query": "CdSe ligand exchange"}'}}],
+            }}]},
+            {"choices": [{"message": {"content": "最终回答"}}]},
+        ]
+        svc._call_llm = lambda cfg, messages, tools: calls.pop(0)  # noqa: SLF001  测试替身
+        events = []
+        r = svc._run_llm("配体交换要注意什么", {"model": "test-model"}, [], 0, on_event=events.append)  # noqa: SLF001
+        types = [e["type"] for e in events]
+        self.assertIn("reasoning_delta", types)
+        self.assertIn("tool_call_start", types)
+        self.assertIn("tool_call_end", types)
+        self.assertEqual(r["answer"], "最终回答")
+        self.assertTrue(any("羧酸" in str(e.get("delta") or "") for e in events if e["type"] == "reasoning_delta"))
+
+
 class TestOptionalSlotDoesNotBlock(unittest.TestCase):
     def test_brus_plot_runs_without_asking_peak(self):
         from cdse_harness import tasks

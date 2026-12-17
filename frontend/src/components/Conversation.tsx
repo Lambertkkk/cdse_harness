@@ -6,6 +6,7 @@ import { Button } from "./ui/Button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "./ui/Table";
 import { InlineArtifacts } from "./ResultCards";
 import { ZoomableImage, plotAssetUrl } from "./ImageZoom";
+import { buildTimeline, hasTrace } from "../lib/trace";
 import { ThinkingOrb } from "./cilo/thinking-orb/thinking-orb";
 import { Beam } from "./cilo/beam/beam";
 
@@ -48,7 +49,7 @@ export interface LiveTool {
  * 进行中的那一轮：先回显用户气泡，再实时显示工具行（流式），最后是处理中状态。
  * orb 的 state 用 working（运行中的动画），text colour 跟随当前文字色。
  */
-export function PendingTurn({ text, tools }: { text: string; tools?: LiveTool[] }) {
+export function PendingTurn({ text, tools, think }: { text: string; tools?: LiveTool[]; think?: string }) {
   return (
     <div className="space-y-2.5">
       <div className="flex justify-end">
@@ -70,6 +71,12 @@ export function PendingTurn({ text, tools }: { text: string; tools?: LiveTool[] 
           )}
         </div>
       ))}
+      {think && (
+        <div className="rounded-[10px] border border-[var(--color-line)] bg-white px-3 py-2">
+          <div className="mb-1 text-[10px] font-medium uppercase tracking-wide text-[var(--color-ink-3)]">思考中</div>
+          <p className="m-0 max-h-32 overflow-hidden whitespace-pre-wrap text-[12px] leading-relaxed text-[var(--color-ink-2)]">{think}</p>
+        </div>
+      )}
       <div
         aria-live="polite"
         className="relative flex items-center gap-2.5 overflow-hidden rounded-[12px] border border-[var(--color-line)] bg-white px-3 py-2.5 text-[12px] text-[var(--color-ink-3)]"
@@ -87,6 +94,9 @@ export function TurnView({ turn, onPick, onOpenPanel, onSelect }: {
   /** 点击任意一轮 → 把该轮钉到右栏「结果/证据」页（不再只认最后一轮） */
   onSelect?: (t: Turn) => void;
 }) {
+  const [showTrace, setShowTrace] = useState(false);
+  const timeline = buildTimeline(turn.events, turn.answer);
+  const showTraceBtn = hasTrace(turn.events, turn.kbHits, turn.answer);
   return (
     <div className="space-y-2.5" onClick={() => onSelect?.(turn)} title="点击本轮：把结果钉到右侧面板">
       <div className="flex justify-end">
@@ -114,9 +124,68 @@ export function TurnView({ turn, onPick, onOpenPanel, onSelect }: {
         <span>{turn.mode === "llm" ? "LLM" : turn.mode === "task" ? "任务流程" : turn.mode === "local" ? "本地工具" : "离线"}</span>
         {turn.model && <span>· {turn.model}</span>}
         {turn.elapsedMs != null && turn.elapsedMs > 3000 && <span>· {Math.round(turn.elapsedMs)} ms</span>}
-        <Button variant="ghost" size="xs" className="ml-auto"
+        {showTraceBtn && (
+          <Button variant="ghost" size="xs" className="ml-auto"
+            aria-expanded={showTrace}
+            onClick={(e) => { e.stopPropagation(); setShowTrace((v) => !v); }}>
+            查询与思考 <ChevronDown size={11} className={`transition-transform ${showTrace ? "rotate-180" : ""}`} />
+          </Button>
+        )}
+        <Button variant="ghost" size="xs" className={showTraceBtn ? "" : "ml-auto"}
           onClick={() => navigator.clipboard?.writeText(turn.answer).catch(() => {})}>复制</Button>
       </div>
+      {showTrace && (
+        <div className="space-y-3 rounded-[12px] border border-[var(--color-line)] bg-[var(--color-rail)]/50 px-3.5 py-3">
+          {(turn.kbHits || []).length > 0 && (
+            <div>
+              <div className="mb-1.5 text-[11px] font-semibold text-[var(--color-ink-2)]">
+                知识库查询：{turn.question}
+                <span className="ml-1.5 font-normal text-[var(--color-ink-3)]">命中 {turn.kbHits!.length} 条</span>
+              </div>
+              <div className="space-y-1.5">
+                {turn.kbHits!.slice(0, 6).map((h: any, i: number) => (
+                  <div key={h.id || i} className="rounded-[8px] bg-white px-2.5 py-1.5 ring-1 ring-[var(--color-line)]">
+                    <div className="flex items-center gap-1.5">
+                      <SourceChip s={h.source_type} />
+                      <span className="min-w-0 flex-1 truncate text-[11.5px] font-medium text-[var(--color-ink)]" title={h.title}>{h.title}</span>
+                      {h.doi && <span className="mono shrink-0 truncate text-[10px] text-[var(--color-teal)]">{h.doi}</span>}
+                    </div>
+                    {h.snippet && <p className="m-0 mt-1 line-clamp-2 text-[11px] leading-relaxed text-[var(--color-ink-2)]">{h.snippet}</p>}
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+          {timeline.map((e, i) => {
+            if (e.kind === "think") return (
+              <div key={i}>
+                <div className="mb-1 text-[10px] font-medium uppercase tracking-wide text-[var(--color-ink-3)]">思考</div>
+                <p className="m-0 whitespace-pre-wrap text-[12px] leading-relaxed text-[var(--color-ink-2)]">{e.text}</p>
+              </div>
+            );
+            if (e.kind === "rag") return (
+              <p key={i} className="m-0 text-[11px] text-[var(--color-ink-3)]">检索知识库：命中 {e.count} 条（见上方查询结果）</p>
+            );
+            return (
+              <div key={i} className="flex items-center gap-2 text-[11.5px]">
+                {e.ok === false
+                  ? <AlertTriangle size={12} className="shrink-0 text-[var(--color-danger)]" />
+                  : <Check size={12} className="shrink-0 text-[var(--color-ink-3)]" />}
+                <span className="shrink-0 font-medium text-[var(--color-ink-2)]">{TOOL_LABEL[e.name] || e.name}</span>
+                <span className="mono min-w-0 flex-1 truncate text-[10.5px] text-[var(--color-ink-3)]" title={e.args}>
+                  {e.ok === false ? "调用失败" : (e.summary || (e.args ? describeArgs(e.args) : ""))}
+                </span>
+                {e.durationMs != null && e.durationMs > 3000 && (
+                  <span className="shrink-0 tabular-nums text-[10px] text-[var(--color-ink-3)]">{e.durationMs} ms</span>
+                )}
+              </div>
+            );
+          })}
+          {!timeline.length && !(turn.kbHits || []).length && (
+            <p className="m-0 text-[11.5px] text-[var(--color-ink-3)]">本轮没有可展示的查询/思考记录（确定性任务直接由工具得出数值）。</p>
+          )}
+        </div>
+      )}
     </div>
   );
 }

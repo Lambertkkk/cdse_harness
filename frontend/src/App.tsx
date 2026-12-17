@@ -71,6 +71,7 @@ export function App() {
   // 提交后先回显用户气泡与进行中状态，否则长请求期间界面完全没反应
   const [pending, setPending] = useState<{ text: string } | null>(null);
   const [pendingTools, setPendingTools] = useState<LiveTool[]>([]);
+  const [pendingThink, setPendingThink] = useState("");
   // 本地自动化定时任务已拆除：它每 30 分钟往当前会话塞轮次，正是重复会话的来源；
   // 需要时直接在对话框里说一句即可走同一本地工具链。
   const [panel, setPanel] = useState<PanelId>("results");
@@ -259,6 +260,7 @@ export function App() {
     setBusy(true);
     setPending({ text });
     setPendingTools([]);
+    setPendingThink("");
     setQuestion("");
     let sid = activeId;
     if (!sid) {
@@ -279,6 +281,8 @@ export function App() {
         } else if (ev.type === "tool_call_end") {
           setPendingTools((prev) => prev.map((t) => (t.callId === ev.callId
             ? { ...t, ok: ev.ok, summary: ev.summary, durationMs: ev.durationMs } : t)));
+        } else if (ev.type === "reasoning_delta" || ev.type === "message_delta") {
+          setPendingThink((prev) => (prev + String(ev.delta || "")).slice(-4000));
         }
       }).catch(async (e) => {
         if (sawEvent) throw e;
@@ -292,7 +296,11 @@ export function App() {
       });
       const turn: Turn = { id: crypto.randomUUID(), question: text, mode: res.mode || "llm",
         answer: res.answer || "", tools, elapsedMs: res.elapsed_ms, error: res.error, at: Date.now(),
-        model: res.model || model, kbHits: res.kb_hits, task: res.task };
+        model: res.model || model, kbHits: res.kb_hits, task: res.task,
+        // 只存轻量事件供「查询与思考」时间线（思考增量截断防膨胀）
+        events: (res.events || [])
+          .filter((e: any) => ["tool_call_start", "tool_call_end", "message_delta", "reasoning_delta", "rag_context"].includes(e.type))
+          .map((e: any) => e.delta ? { ...e, delta: String(e.delta).slice(0, 2000) } : e) };
       persistTurn(sid, turn);
       // 图/建模到达时：右栏自动加宽（手动调过则尊重用户）；图同时切到「图表」页省一次点击
       const hasPlot = turn.task?.task === "plot"
@@ -313,6 +321,7 @@ export function App() {
       setBusy(false);
       setPending(null);
       setPendingTools([]);
+      setPendingThink("");
     }
   };
 
@@ -513,7 +522,7 @@ export function App() {
             ) : (
               <div className="mx-auto max-w-[760px] space-y-7 pb-4">
                 {(active?.turns || []).map((t) => <TurnView key={t.id} turn={t} onPick={(v) => ask(v)} onOpenPanel={openPanel} onSelect={(tt) => setLastTurn(tt)} />)}
-                {pending && <PendingTurn text={pending.text} tools={pendingTools} />}
+                {pending && <PendingTurn text={pending.text} tools={pendingTools} think={pendingThink || undefined} />}
               </div>
             )}
           </div>
