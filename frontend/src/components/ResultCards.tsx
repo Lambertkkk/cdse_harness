@@ -441,15 +441,86 @@ export function PlotToolCard({ t, onOpenPanel }: { t: ToolRun; onOpenPanel?: (p:
   );
 }
 
+const ANCHOR_ZH: Record<string, string> = {
+  carboxyl: "羧酸头基", phosphonic: "膦酸头基", phosphine_oxide: "磷氧头基",
+  thiol: "硫醇头基", amine: "胺头基", zwitterion: "两性离子头基", phosphine: "膦头基", other: "其他头基",
+};
+const VERDICT_ZH: Record<string, { label: string; cls: string }> = {
+  supported: { label: "有支持证据", cls: "bg-emerald-50 text-emerald-700 border-emerald-200" },
+  contradicted: { label: "被反证", cls: "bg-red-50 text-red-700 border-red-200" },
+  inconclusive: { label: "证据不足", cls: "bg-amber-50 text-amber-700 border-amber-200" },
+  insufficient_data: { label: "样本不足", cls: "bg-slate-100 text-slate-600 border-slate-200" },
+};
+
+/** 配体发现结果卡：候选名/分数条/中文原则结论——不再把裸 SMILES 与统计代号摊给用户看。 */
+export function DiscoveryResult({ r }: { r: any }) {
+  const cands = (r.candidates || []).slice(0, 5);
+  const tie = cands.length >= 2 && cands[0]?.score === cands[1]?.score;
+  const labelOf = (c: any) => c.name
+    ? `${c.name}（${ANCHOR_ZH[c.anchor] || c.anchor || "—"}）`
+    : `候选配体（${ANCHOR_ZH[c.anchor] || c.anchor || "—"}${c.heavy_atoms ? `，${c.heavy_atoms} 重原子` : ""}）`;
+  return (
+    <Card title={`配体发现 · ${r.matrix || "COC"}${r.campaign_id ? ` · ${r.campaign_id}` : ""}`} right={<SourceChip s="heuristic_screening" />}>
+      <div className="mb-2.5 text-[11px] leading-relaxed text-[var(--color-ink-3)]">
+        评估 {r.n_evaluated ?? cands.length} 个分子 · 拒收 {r.n_rejected ?? 0} · 耗时 {r.elapsed_s ?? "—"}s
+        {r.objective?.label ? ` · 目标：${r.objective.label}` : ""}
+      </div>
+      <div className="space-y-1.5">
+        {cands.map((c: any, i: number) => (
+          <div key={i} className="flex items-center gap-2.5 rounded-[8px] bg-white px-2.5 py-1.5 text-[12px] ring-1 ring-[var(--color-line)]">
+            <span className="w-4 shrink-0 text-center font-semibold text-[var(--color-ink-3)]">{i + 1}</span>
+            <span className="min-w-0 flex-1 truncate font-medium text-[var(--color-ink)]" title={c.smiles}>{labelOf(c)}</span>
+            <span className="hidden h-1.5 w-20 shrink-0 overflow-hidden rounded bg-[var(--color-rail)] min-[420px]:block">
+              <span className="block h-full rounded bg-[var(--color-teal)]" style={{ width: `${Math.min(100, c.score ?? 0)}%` }} />
+            </span>
+            <span className="w-12 shrink-0 text-right font-semibold tabular-nums text-[var(--color-teal)]">{c.score ?? "—"} 分</span>
+          </div>
+        ))}
+        {tie && (
+          <p className="m-0 text-[11px] leading-relaxed text-[var(--color-amber)]">
+            前列候选同分（启发式上限附近打满，区分度不足）——不要按名次当优劣，请结合头基与链长再筛，并以实验复验。
+          </p>
+        )}
+      </div>
+      {(r.principles || []).length > 0 && (
+        <div className="mt-3 space-y-1.5 border-t border-[var(--color-line)] pt-2.5">
+          <div className="text-[10.5px] font-medium uppercase tracking-wide text-[var(--color-ink-3)]">设计原则（统计检验）</div>
+          {(r.principles || []).map((p: any, i: number) => {
+            const v = VERDICT_ZH[p.verdict] || { label: p.verdict, cls: "bg-slate-100 text-slate-600 border-slate-200" };
+            return (
+              <div key={i} className="flex flex-wrap items-center gap-1.5 text-[11.5px]">
+                <span className={`inline-flex items-center rounded border px-1.5 py-px text-[10px] leading-4 ${v.cls}`}>{v.label}</span>
+                <span className="font-medium">{p.id}</span>
+                <span className="mono min-w-0 flex-1 truncate text-[10.5px] text-[var(--color-ink-2)]" title={p.smarts}>{p.smarts}</span>
+                <span className="shrink-0 tabular-nums text-[var(--color-ink-3)]">
+                  {p.p_value != null ? `p=${p.p_value}，Δ=${p.delta ?? "—"}` : "样本不足"}（含 {p.n_with ?? 0} / 不含 {p.n_without ?? 0}）
+                </span>
+              </div>
+            );
+          })}
+        </div>
+      )}
+      {r.warning && <p className="m-0 mt-2.5 text-[10.5px] leading-relaxed text-[var(--color-amber)]">{r.warning}</p>}
+      {r.log && (
+        <p className="mono m-0 mt-1 truncate text-[10px] text-[var(--color-ink-3)]" title={r.log}>
+          日志：data/discovery_runs/{String(r.log).split(/[\\/]/).pop()}
+        </p>
+      )}
+    </Card>
+  );
+}
+
 export function InlineArtifacts({ turn, onOpenPanel }: { turn: Turn; onOpenPanel?: (p: PanelId) => void }) {
   const plots = turn.tools.filter((t) => t.ok !== false && (t.result?.files?.png || t.result?.files?.svg || t.result?.files?.overlay));
   const models = turn.tools.filter((t) => t.ok !== false && !t.result?.error
     && (/^model_(train|auto)$/.test(t.name) || /^model_(predict|suggest)$/.test(t.name)));
   const ligands = turn.tools.filter((t) => t.ok !== false && /analyze_ligand|ligand_card/.test(t.name) && t.result?.descriptor?.smiles);
-  if (!plots.length && !models.length && !ligands.length) return null;
+  const discoveries = turn.tools.filter((t) => t.ok !== false && t.name === "ligand_discovery" && t.result?.candidates);
+  if (!plots.length && !models.length && !ligands.length && !discoveries.length) return null;
   return (
     <div className="space-y-2.5">
       {plots.map((t) => <PlotToolCard key={`p-${t.id}`} t={t} onOpenPanel={onOpenPanel} />)}
+      {discoveries.map((t) => <DiscoveryResult key={`d-${t.id}`} r={t.result || {}} />)}
       {ligands.map((t) => <LigandResult key={`l-${t.id}`} r={t.result || {}} inline />)}
       {models.map((t) => (
         <div key={`m-${t.id}`}>

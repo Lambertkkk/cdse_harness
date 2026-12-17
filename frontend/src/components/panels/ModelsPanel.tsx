@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { api } from "../../lib/api";
 import { Card, Row, SourceChip } from "../shared";
-import { InverseResult } from "../ResultCards";
+import { DiscoveryResult, InverseResult } from "../ResultCards";
 import type { Turn } from "../../lib/types";
 
 export function ModelsPanel({ status, target, setTarget, onDone }: { status: any; target: number; setTarget: (n: number) => void; onDone: (t: Turn) => void }) {
@@ -54,31 +54,8 @@ export function ModelsPanel({ status, target, setTarget, onDone }: { status: any
         <button onClick={runDisc} disabled={discBusy}
           className="w-full rounded-md bg-[var(--color-teal)] py-1.5 text-[12px] font-medium text-white disabled:opacity-50">{discBusy ? "运行中…" : "启动一次发现活动（本地，≤16 分子）"}</button>
         {disc && (
-          <div className="mt-2 space-y-2 text-[11.5px]">
-            <div className="flex justify-between text-[var(--color-ink-3)]">
-              <span>评估 {disc.n_evaluated} · 拒收 {disc.n_rejected}</span><span>{disc.elapsed_s}s</span>
-            </div>
-            {(disc.candidates || []).slice(0, 5).map((c: any, i: number) => (
-              <div key={i} className="flex items-center gap-2 rounded bg-white px-2 py-1">
-                <span className="w-4 text-[10px] text-[var(--color-ink-3)]">{i + 1}</span>
-                <span className="mono min-w-0 flex-1 truncate" title={c.smiles}>{c.smiles}</span>
-                <span className="text-[10px] text-[var(--color-ink-3)]">{c.anchor}</span>
-                <span className={`w-9 text-right font-semibold ${c.score >= 75 ? "text-[var(--color-teal)]" : c.score >= 55 ? "text-[var(--color-amber)]" : "text-[var(--color-danger)]"}`}>{c.score}</span>
-              </div>
-            ))}
-            {(disc.principles || []).length > 0 && (
-              <div className="rounded bg-white p-2">
-                <div className="mb-1 text-[10px] uppercase tracking-wide text-[var(--color-ink-3)]">原则台账</div>
-                {disc.principles.map((p: any) => (
-                  <div key={p.id} className="mb-1 text-[10.5px]">
-                    <span className={`mr-1 rounded px-1 py-px text-[9.5px] ${p.verdict === "supported" ? "bg-emerald-50 text-emerald-700" : p.verdict === "contradicted" ? "bg-red-50 text-red-700" : "bg-slate-100 text-slate-600"}`}>{p.verdict}</span>
-                    <span className="mono">{p.smarts}</span>
-                    <span className="text-[var(--color-ink-3)]"> p={p.p_value ?? "—"} Δ={p.delta ?? "—"}</span>
-                  </div>
-                ))}
-              </div>
-            )}
-            <div className="truncate text-[10px] text-[var(--color-ink-3)]" title={disc.log}>日志：{disc.log}</div>
+          <div className="mt-2">
+            <DiscoveryResult r={disc} />
           </div>
         )}
       </Card>

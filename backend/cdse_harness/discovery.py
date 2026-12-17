@@ -39,6 +39,53 @@ ANCHOR_SMARTS = {
     "zwitterion": "[NX3+,N+]",
 }
 
+ANCHOR_ZH = {"carboxyl": "羧酸头基", "phosphonic": "膦酸头基", "phosphine_oxide": "磷氧头基",
+             "thiol": "硫醇头基", "amine": "胺头基", "zwitterion": "两性离子头基",
+             "phosphine": "膦头基", "other": "其他头基"}
+
+_SMILES_NAME_CACHE = None
+
+
+def _smiles_name_map():
+    """canonical SMILES → 展示名（优先短别名如 OA/OAm，无则中文名）。"""
+    global _SMILES_NAME_CACHE
+    if _SMILES_NAME_CACHE is not None:
+        return _SMILES_NAME_CACHE
+    _SMILES_NAME_CACHE = {}
+    try:
+        from .ligands import BUILTIN_LIGANDS
+        mods = _rdkit()
+        Chem = mods[0] if mods else None
+        for info in BUILTIN_LIGANDS.values():
+            smi = info.get("smiles") or ""
+            aliases = info.get("aliases") or []
+            short = next((a for a in aliases if len(a) <= 6), None)
+            label = short or info.get("chinese_name") or ""
+            keys = {smi}
+            if Chem is not None:
+                try:
+                    m = Chem.MolFromSmiles(smi)
+                    if m is not None:
+                        keys.add(Chem.MolToSmiles(m))
+                except Exception:  # noqa: BLE001
+                    pass
+            for k in keys:
+                if k:
+                    _SMILES_NAME_CACHE[k] = label
+    except Exception:  # noqa: BLE001
+        pass
+    return _SMILES_NAME_CACHE
+
+
+def candidate_label(rec) -> str:
+    """候选分子的可读标签：已知配体给名字，未知给「头基＋重原子数」——永远不直接把 SMILES 当名字展示。"""
+    anchor_zh = ANCHOR_ZH.get(rec.get("anchor") or "", rec.get("anchor") or "—")
+    name = rec.get("name") or _smiles_name_map().get(rec.get("smiles") or "")
+    if name:
+        return f"{name}（{anchor_zh}）"
+    heavy = rec.get("heavy_atoms")
+    return f"候选配体（{anchor_zh}" + (f"，{heavy} 重原子" if heavy else "") + "）"
+
 
 def _rdkit():
     try:
@@ -291,9 +338,9 @@ class DiscoveryCampaign:
             return "尚无评估记录。"
         best = max(ev, key=lambda r: r.get("score") or 0)
         top = sorted(ev, key=lambda r: -(r.get("score") or 0))[:3]
-        lines = [f"已评估 {len(ev)} 个分子；最佳 {best['smiles']} 分数 {best.get('score')}。"]
+        lines = [f"已评估 {len(ev)} 个分子；最佳 {candidate_label(best)}，分数 {best.get('score')}。"]
         for t in top:
-            lines.append(f"- {t['smiles']} ({t.get('anchor')}) score={t.get('score')}")
+            lines.append(f"- {candidate_label(t)}：{t.get('score')} 分")
         lines.append("原则：" + ("; ".join(f"{p['id']}:{p['smarts']} {p['verdict']}" for p in self.blackboard["principles"])
                                or "暂无"))
         return "\n".join(lines)
@@ -375,7 +422,8 @@ class DiscoveryCampaign:
                     ev = self.objective.evaluate(smi)
                     if ev is None:
                         continue
-                    rec = {"smiles": smi, "score": ev.get("score"), "grade": ev.get("grade"),
+                    rec = {"smiles": smi, "name": _smiles_name_map().get(smi),
+                           "score": ev.get("score"), "grade": ev.get("grade"),
                            "anchor": ev["features"]["anchor"], "heavy_atoms": ev["features"]["heavy_atoms"],
                            "mw": ev["features"]["mw"], "logp": ev["features"]["logp"],
                            "hypothesis": p.get("hypothesis", ""), "iteration": it,

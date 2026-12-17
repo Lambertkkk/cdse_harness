@@ -948,15 +948,24 @@ class HarnessService:
         return {f: nums[i] for i, f in enumerate(feats)}
 
     def _render_discovery(self, r):
+        verdict_zh = {"supported": "有支持证据", "contradicted": "被反证", "inconclusive": "证据不足", "insufficient_data": "样本不足"}
+        cands = (r.get("candidates") or [])[:5]
         lines = [f"【配体发现活动】{r.get('campaign_id')}（{'本地' if r.get('mode') == 'offline' else r.get('mode')}，{r.get('matrix')}）",
                  f"- 评估 {r.get('n_evaluated')} 个分子，拒收 {r.get('n_rejected')}；耗时 {r.get('elapsed_s')}s",
                  f"- 目标：{r.get('objective', {}).get('label')}"]
-        for i, c in enumerate((r.get("candidates") or [])[:5], 1):
-            lines.append(f"{i}. {c['smiles']}  score={c.get('score')}  anchor={c.get('anchor')}  heavy={c.get('heavy_atoms')}")
+        for i, c in enumerate(cands, 1):
+            lines.append(f"{i}. {discovery.candidate_label(c)}：{c.get('score')} 分"
+                         f"（等级 {c.get('grade') or '—'}，{c.get('heavy_atoms')} 重原子）")
+        if len(cands) >= 2 and cands[0].get("score") == cands[1].get("score"):
+            lines.append(f"- 说明：前列候选同为 {cands[0].get('score')} 分（启发式上限附近打满，区分度不足），不要按名次当优劣。")
         for p in (r.get("principles") or []):
-            lines.append(f"- 原则 {p.get('id')} [{p.get('verdict')}] {p.get('smarts')} "
-                         f"p={p.get('p_value')} Δ={p.get('delta')}（with={p.get('n_with')}/without={p.get('n_without')}）")
-        lines.append(f"- 日志：{r.get('log')}")
+            pv = p.get("p_value"); dl = p.get("delta")
+            stat = f"p={pv}，Δ={dl}" if pv is not None else "统计量不足（样本太少）"
+            lines.append(f"- 原则 {p.get('id')} [{verdict_zh.get(p.get('verdict') or '', p.get('verdict'))}] "
+                         f"{p.get('smarts')}；{stat}（含该头基 {p.get('n_with') or 0} 个 / 不含 {p.get('n_without') or 0} 个）")
+        log_name = pathlib.Path(str(r.get("log") or "")).name
+        if log_name:
+            lines.append(f"- 日志：data/discovery_runs/{log_name}")
         lines.append(f"- 边界：{r.get('warning')}")
         return "\n".join(lines)
 

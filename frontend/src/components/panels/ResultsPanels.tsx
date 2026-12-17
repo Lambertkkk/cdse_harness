@@ -4,7 +4,7 @@ import { Layers, BookOpen } from "lucide-react";
 import type { PanelId, Turn } from "../../lib/types";
 import { Empty, SourceChip, plotDownloads } from "../shared";
 import { ZoomableImage, plotAssetUrl } from "../ImageZoom";
-import { BrusResult, EvalResult, ExtractResult, InverseResult, LigandResult, MaterialResult, ModelPredictResult, ModelResult, PlotToolCard, PredictResult, RankingResult, SpectraResult } from "../ResultCards";
+import { BrusResult, DiscoveryResult, EvalResult, ExtractResult, InverseResult, LigandResult, MaterialResult, ModelPredictResult, ModelResult, PlotToolCard, PredictResult, RankingResult, SpectraResult } from "../ResultCards";
 
 function QuickLinks({ onOpenPanel }: { onOpenPanel?: (p: PanelId) => void }) {
   if (!onOpenPanel) return null;
@@ -68,9 +68,10 @@ export function ResultsPanel({ turn, onOpenPanel }: { turn: Turn | null; onOpenP
         if (/^model_(predict|suggest)$/.test(t.name)) return <ModelPredictResult key={t.id} r={r} />;
         if ((t.name === "plot_data" || t.name === "digitize_trace" || t.name === "mechanism_diagram") && (r.files?.png || r.files?.svg || r.files?.overlay))
           return <PlotToolCard key={t.id} t={t} />;
+        if (t.name === "ligand_discovery" && r.candidates) return <DiscoveryResult key={t.id} r={r} />;
         return null;
       })}
-      {turn.tools.every((t) => !/(analyze_ligand|ligand_card|recommend_ligands|inverse_design|predict_recipe|material_info|spectra_fit|brus_size|evaluate_recipe_model|^model_|plot_data|digitize_trace|mechanism_diagram)/.test(t.name)) && tr ? (
+      {turn.tools.every((t) => !/(analyze_ligand|ligand_card|recommend_ligands|inverse_design|predict_recipe|material_info|spectra_fit|brus_size|evaluate_recipe_model|^model_|plot_data|digitize_trace|mechanism_diagram|ligand_discovery)/.test(t.name)) && tr ? (
         <pre className="mono max-h-80 overflow-auto whitespace-pre-wrap rounded-lg border border-[var(--color-line)] bg-white p-2.5 text-[10.5px]">{JSON.stringify(tr, null, 2).slice(0, 3000)}</pre>
       ) : null}
     </div>

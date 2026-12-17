@@ -73,6 +73,30 @@ class TestManualFailSafes(unittest.TestCase):
             svc._plot_data("spectra_overlay", path=None)
         self.assertIn("needs_input", str(cm.exception))
 
+    def test_discovery_render_is_human_readable(self):
+        """配体发现文本不得摊裸 SMILES / 本机绝对路径；结论词须中文可读（截图问题回归）。"""
+        from cdse_harness.service import HarnessService
+        svc = HarnessService()
+        r = {"campaign_id": "DTEST", "mode": "offline", "matrix": "COC",
+             "n_evaluated": 12, "n_rejected": 0, "elapsed_s": 1.61,
+             "objective": {"label": "启发式相容性代理分数（非结合能、非实测）"},
+             "candidates": [
+                 {"smiles": "CCCCCCCCC=CCCCCCCCC(=O)O", "name": "OA", "score": 97.0,
+                  "grade": "A", "anchor": "carboxyl", "heavy_atoms": 20},
+                 {"smiles": "CCCCCCCCCC(=O)O", "score": 97.0, "grade": "A",
+                  "anchor": "carboxyl", "heavy_atoms": 12}],
+             "principles": [{"id": "P1", "verdict": "insufficient_data", "smarts": "[SX2H]",
+                             "p_value": None, "delta": None, "n_with": 1, "n_without": 5}],
+             "log": "D:/CdSe/data/discovery_runs/DTEST.jsonl", "warning": "边界文本"}
+        txt = svc._render_discovery(r)
+        self.assertNotIn("CCCCCCCC", txt)
+        self.assertNotIn("D:\\", txt)
+        self.assertNotIn("D:/", txt)
+        self.assertIn("OA", txt)
+        self.assertIn("样本不足", txt)
+        self.assertIn("同为 97.0 分", txt)
+        self.assertIn("data/discovery_runs/DTEST.jsonl", txt)
+
     def test_catalog_import_requires_explicit_dir(self):
         """样品导入必须显式给真实数据目录，不默认导教学包。"""
         from cdse_harness.service import HarnessService
