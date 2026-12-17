@@ -16,7 +16,7 @@ import uuid
 
 from .agent import CdSeResearchAgent
 from . import (catalog, digitize, discovery, gamut, literature, litlib, mechanism, ml,
-               notebook, plots, providers, structure3d, tasks, xtb, spectra as spectra_mod)
+               notebook, paths, plots, providers, structure3d, tasks, xtb, spectra as spectra_mod)
 from .ligands import BUILTIN_LIGANDS
 
 REPO = pathlib.Path(__file__).resolve().parents[2]
@@ -423,21 +423,8 @@ class HarnessService:
         return plots.plot_screen24(target, title=title)
 
     def _abs_path(self, raw):
-        """相对路径按仓库根解析；不在白名单根内时抛错（与 server 的 _safe_path 同口径）。"""
-        p = pathlib.Path(raw).expanduser()
-        if not p.is_absolute():
-            p = REPO / raw
-        p = p.resolve()
-        roots = [REPO / "examples", REPO / "data", REPO.parent / "CdSe_QD_KG_Project",
-                 REPO.parent / "CdSe文献2016-2026", REPO.parent / "_lab_v2", REPO.parent / "文献",
-                 pathlib.Path.home() / "Downloads"]
-        for root in roots:
-            try:
-                p.relative_to(root.resolve())
-                return str(p)
-            except ValueError:
-                continue
-        raise ValueError(f"path outside allowed roots: {raw}")
+        """相对路径按仓库根解析；不在白名单根内时抛错（与 server 共用 paths.safe_resolve）。"""
+        return paths.safe_resolve(raw)
 
     def _literature_extract(self, path, save=True):
         """抽取 PDF；save=True 时写入待审核列表，否则右栏「文献」页看不到、也无法确认。"""

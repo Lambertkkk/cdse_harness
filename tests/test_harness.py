@@ -1179,3 +1179,47 @@ class TestExtendedCapabilities(unittest.TestCase):
         for n in ("digitize_trace", "gamut_calculate", "gamut_selfcheck",
                   "mechanism_diagram", "xtb_doctor", "xtb_run", "litlib_import_oa"):
             self.assertIn(n, svc.agent.registry.names())
+
+
+class TestPathsLocksAndSessions(unittest.TestCase):
+    """审查修复：路径白名单单一来源、细粒度锁选择、会话后端镜像存储。"""
+
+    def test_safe_resolve_allows_repo_data_and_rejects_traversal(self):
+        from cdse_harness import paths
+        ok = paths.safe_resolve("examples/qd_lab/PL.csv")
+        self.assertTrue(ok.endswith("PL.csv"))
+        with self.assertRaises(ValueError):
+            paths.safe_resolve("../../etc/passwd")
+        with self.assertRaises(ValueError):
+            paths.safe_resolve("C:/Windows/win.ini")
+        with self.assertRaises(ValueError):
+            paths.safe_resolve("")
+
+    def test_lock_for_route_granularity(self):
+        from cdse_harness import server
+        self.assertIs(server.lock_for_route("/api/chat", {}), server._SESSION_LOCK)
+        self.assertIs(server.lock_for_route("/api/session/reset", {}), server._SESSION_LOCK)
+        self.assertIs(server.lock_for_route("/api/tool", {"name": "comsol_study_solve"}),
+                      server._COMSOL_LOCK)
+        self.assertIs(server.lock_for_route("/api/ml/train", {}), server._WRITE_LOCK)
+        self.assertIs(server.lock_for_route("/api/sessions", {}), server._WRITE_LOCK)
+        # 只读路由不拿任何真实锁（nullcontext 可重入判定：类型不是 Lock）
+        self.assertNotIsInstance(server.lock_for_route("/api/kb/search", {}), type(server._SESSION_LOCK))
+
+    def test_session_store_roundtrip_and_clean(self):
+        import tempfile
+        from cdse_harness import session_store
+        with tempfile.TemporaryDirectory() as td:
+            p = pathlib.Path(td) / "sessions.json"
+            self.assertEqual(session_store.load_sessions(p), [])
+            n = session_store.save_sessions([
+                {"id": "s1", "title": "标题", "turns": [{"question": "q"}], "at": 1},
+                {"no_id": True},
+                "junk",
+            ], p)
+            self.assertEqual(n, 1)
+            got = session_store.load_sessions(p)
+            self.assertEqual(got[0]["id"], "s1")
+            self.assertEqual(got[0]["turns"][0]["question"], "q")
+            p.write_text("{broken", encoding="utf-8")
+            self.assertEqual(session_store.load_sessions(p), [])

@@ -26,6 +26,7 @@ API:
 from __future__ import annotations
 
 import base64
+import contextlib
 import json
 import pathlib
 import threading
@@ -34,7 +35,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, unquote, urlparse
 
 from . import (catalog, digitize, gamut, litlib, literature, mechanism, ml, notebook,
-               plots, providers, structure3d, spectra, xtb)
+               paths, plots, providers, session_store, structure3d, spectra, xtb)
 from .service import HarnessService
 
 REPO = pathlib.Path(__file__).resolve().parents[2]
@@ -44,11 +45,36 @@ ROOT_STATIC_OK = {
     "favicon.ico", "favicon.png", "icon.png", "icon.ico",
     *{f"icon-{s}.png" for s in (16, 24, 32, 48, 64, 128, 256)},
 }
-ALLOWED_ROOTS = [REPO.parent / "CdSe_QD_KG_Project", REPO.parent / "CdSe文献2016-2026",
-                 REPO.parent / "_lab_v2", REPO.parent / "文献",
-                 REPO / "data", REPO / "examples"]
+# 路径白名单单一来源在 paths.py（与 service._abs_path 共用，防两处漂移）
+ALLOWED_ROOTS = paths.ALLOWED_ROOTS
 
-_LOCK = threading.Lock()
+# 细粒度锁：对话会话状态、文件写入、COMSOL 有状态会话各一把。
+# （旧实现所有 POST 共用一把全局锁，LLM 长调用十余秒会堵住其余全部按钮。）
+_SESSION_LOCK = threading.Lock()
+_WRITE_LOCK = threading.Lock()
+_COMSOL_LOCK = threading.Lock()
+
+_SESSION_ROUTES = {"/api/chat", "/api/local", "/api/session/reset"}
+_WRITE_ROUTES = {
+    "/api/sessions", "/api/kb/add_note", "/api/kb/add_pdf", "/api/kb/update",
+    "/api/kb/delete", "/api/kb/delete_pdf", "/api/kb/reindex",
+    "/api/ml/train", "/api/ml/auto", "/api/ml/delete",
+    "/api/upload/data", "/api/data/upload_text", "/api/upload/pdf", "/api/upload/spectrum",
+    "/api/literature/save", "/api/literature/approve", "/api/notebook/add",
+    "/api/plugins/save", "/api/discovery/run", "/api/catalog/import",
+    "/api/litlib/import", "/api/litlib/import_oa", "/api/litlib/import_ris", "/api/xtb/run",
+}
+
+
+def lock_for_route(route, data=None):
+    """按路由选锁；只读路由返回 nullcontext（不加锁）。"""
+    if route in _SESSION_ROUTES:
+        return _SESSION_LOCK
+    if route == "/api/tool" and str((data or {}).get("name") or "").startswith("comsol_"):
+        return _COMSOL_LOCK
+    if route in _WRITE_ROUTES:
+        return _WRITE_LOCK
+    return contextlib.nullcontext()
 
 
 def _make_handler(service: HarnessService):
@@ -74,19 +100,7 @@ def _make_handler(service: HarnessService):
             return json.loads(raw.decode("utf-8") or "{}")
 
         def _safe_path(self, raw):
-            if not raw:
-                raise ValueError("missing path")
-            p = pathlib.Path(raw).expanduser()
-            if not p.is_absolute():
-                p = (REPO / raw)
-            p = p.resolve()
-            for root in ALLOWED_ROOTS + [pathlib.Path.home() / "Downloads"]:
-                try:
-                    p.relative_to(root.resolve())
-                    return str(p)
-                except ValueError:
-                    continue
-            raise ValueError(f"path outside allowed roots: {raw}")
+            return paths.safe_resolve(raw)
 
         # ---------- GET ----------
         def do_GET(self):
@@ -106,6 +120,8 @@ def _make_handler(service: HarnessService):
                 if name in ROOT_STATIC_OK:
                     return self._serve_file(FRONTEND_DIST / name)
                 return self._send_json({"error": "not found", "path": path}, 404)
+            if path == "/api/sessions":
+                return self._send_json({"sessions": session_store.load_sessions()})
             if path == "/api/health":
                 return self._send_json({"ok": True, "server": "cdse-harness-web", "tools": service.agent.registry.names()})
             if path == "/api/status":
@@ -243,7 +259,7 @@ def _make_handler(service: HarnessService):
             except Exception as exc:
                 return self._send_json({"error": f"invalid JSON: {exc}"}, 400)
             try:
-                with _LOCK:
+                with lock_for_route(route, data):
                     return self._dispatch_post(route, data)
             except ValueError as exc:
                 return self._send_json({"error": str(exc)}, 400)
@@ -252,6 +268,9 @@ def _make_handler(service: HarnessService):
                                         "trace": traceback.format_exc()[-2000:]}, 500)
 
         def _dispatch_post(self, route, data):
+            if route == "/api/sessions":
+                n = session_store.save_sessions(data.get("sessions") or [])
+                return self._send_json({"ok": True, "n": n})
             if route == "/api/chat":
                 mode = data.get("mode") or "llm"
                 model = data.get("model") or None
