@@ -36,6 +36,10 @@ export function PlotsPanel({ showToast }: { showToast: (m: string) => void }) {
   useEffect(() => { load(); }, []);
 
   const generate = async (kind: string) => {
+    if (kind !== "brus_curve" && !dataPath.trim()) {
+      showToast("请先填写真实数据文件路径（或把 CSV 拖进窗口上传后填 data/uploads 下的路径）");
+      return;
+    }
     setBusy(kind);
     try {
       const args: any = { kind };
@@ -72,11 +76,11 @@ export function PlotsPanel({ showToast }: { showToast: (m: string) => void }) {
               </button>
             ))}
           </div>
-          <div className="text-[10.5px] text-[var(--color-ink-3)]">
-            可选数据文件（相对仓库路径），留空用教学示例
+          <div className="text-[10.5px] leading-relaxed text-[var(--color-ink-3)]">
+            数据文件（必填，Brus 曲线除外）：把真实实验 CSV 拖进窗口上传后填路径，如 data/uploads/PL.csv；未填将直接报错，不再用教学数据兜底。
           </div>
           <input value={dataPath} onChange={(e) => setDataPath(e.target.value)}
-            placeholder="例如 examples/qd_lab/PL.csv"
+            placeholder="真实数据文件路径（相对仓库或白名单绝对路径）"
             className="w-full rounded-[8px] border border-[var(--color-line-strong)] bg-white px-2.5 py-1.5 text-[12px] outline-none placeholder:text-[var(--color-ink-3)] focus:border-[var(--color-teal)]" />
         </div>
       </section>

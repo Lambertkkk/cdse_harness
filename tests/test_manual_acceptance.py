@@ -65,6 +65,21 @@ class TestManualFailSafes(unittest.TestCase):
         r = svc.agent.registry.call("no_such_tool_manual_test", {})
         self.assertFalse(r.get("ok"))
 
+    def test_plot_without_data_path_refused(self):
+        """不再用教学合成数据兜底：非 Brus 图缺文件必须明确报错（needs_input）。"""
+        from cdse_harness.service import HarnessService
+        svc = HarnessService()
+        with self.assertRaises(ValueError) as cm:
+            svc._plot_data("spectra_overlay", path=None)
+        self.assertIn("needs_input", str(cm.exception))
+
+    def test_catalog_import_requires_explicit_dir(self):
+        """样品导入必须显式给真实数据目录，不默认导教学包。"""
+        from cdse_harness.service import HarnessService
+        svc = HarnessService()
+        r = svc.agent.registry.call("catalog_import_qdlab", {})
+        self.assertFalse(r.get("ok"))
+
 
 class TestOptionalSlotDoesNotBlock(unittest.TestCase):
     def test_brus_plot_runs_without_asking_peak(self):

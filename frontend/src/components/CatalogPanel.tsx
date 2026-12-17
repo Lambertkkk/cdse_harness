@@ -36,6 +36,7 @@ export function CatalogPanel({ showToast }: { showToast: (m: string) => void }) 
   const [busy, setBusy] = useState<string | null>(null);
   const [tab, setTab] = useState<"films" | "papers">("films");
   const [q, setQ] = useState("");
+  const [importDir, setImportDir] = useState("");
 
   const load = () => {
     const fail = (what: string) => (e: any) => showToast(`${what}失败：${String(e?.message || e)}`);
@@ -76,11 +77,18 @@ export function CatalogPanel({ showToast }: { showToast: (m: string) => void }) 
         <div className="flex items-center justify-between border-b border-[var(--color-line)] px-3.5 py-2.5">
           <h3 className="m-0 text-[12px] font-semibold text-[var(--color-ink-2)]">清点</h3>
           <div className="flex items-center gap-1">
-            <button onClick={() => run("import", () => api.catalogImport(), "已导入教学示例")}
+            <input value={importDir} onChange={(e) => setImportDir(e.target.value)}
+              placeholder="真实数据目录（含 samples.csv/design24.csv）"
+              aria-label="真实实验数据目录"
+              className="w-[210px] rounded-[7px] border border-[var(--color-line-strong)] bg-white px-2 py-1 text-[11px] outline-none placeholder:text-[var(--color-ink-3)] focus:border-[var(--color-teal)]" />
+            <button onClick={() => {
+              if (!importDir.trim()) { showToast("请先填写真实实验数据目录路径（不再默认导入教学示例）"); return; }
+              void run("import", () => api.catalogImport(importDir.trim()), "真实数据已导入");
+            }}
               disabled={!!busy}
               className="inline-flex items-center gap-1 rounded-[7px] border border-[var(--color-line-strong)] px-2 py-1 text-[11px] text-[var(--color-ink-2)] transition-colors hover:border-[var(--color-teal)] disabled:opacity-40">
               {busy === "import" ? <RefreshCw size={11} className="animate-spin" /> : <Upload size={11} />}
-              导入示例
+              导入数据目录
             </button>
             <button onClick={load} className="rounded-[7px] px-1.5 py-1 text-[11px] text-[var(--color-ink-3)] hover:text-[var(--color-ink)]" aria-label="刷新">
               <RefreshCw size={12} />

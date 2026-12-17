@@ -7,13 +7,14 @@
    field），每次调用都重启 MCP 进程会丢状态。因此后台线程维持一个 stdio 会话，
    同步代码通过 run_coroutine_threadsafe 调用。
 2. **命名空间**：工具名加 `comsol_` 前缀，避免与现有领域工具冲突。
-3. **红线**：mock 后端返回的数值是占位符（如 mean=350.0）。这里强制改写
-   source_type 为 `comsol_mock` 并附加警告，禁止当作真实仿真结论引用。
-4. **优雅降级**：comsol-mcp 未安装或起不来时静默跳过，不影响现有功能。
+3. **只用真实后端**：mock 后端已禁用（2026-12-17 按用户要求拆除）：不再注册 mock 工具、
+   不再返回任何占位数值；comsol-mcp 若报告 backend=mock，桥接层直接拒绝并报错。
+4. **优雅降级**：本机无 COMSOL 或 comsol-mcp 未安装时不注册工具（status 可见原因），
+   不影响现有功能。
 
 环境变量
 --------
-CDSE_COMSOL_BACKEND = mock（默认，无需 COMSOL）| live（需本机 COMSOL）| off（禁用）
+CDSE_COMSOL_BACKEND = live（需本机 COMSOL，默认自动探测）| off（禁用）；mock 视为 off。
 """
 from __future__ import annotations
 
@@ -62,17 +63,19 @@ def _find_comsol_bin():
 
 
 def _backend():
-    """默认：找到 COMSOL 就用 live，找不到退回 mock。"""
+    """只用 live：找到 COMSOL 才启用；mock 已禁用（显式设置也视为 off）。"""
     v = (os.environ.get("CDSE_COMSOL_BACKEND") or "").strip().lower()
-    if v:
-        return v
-    return "live" if _find_comsol_bin() else "mock"
+    if v in ("off", "mock"):
+        return "off"
+    if v == "live":
+        return "live"
+    return "live" if _find_comsol_bin() else "off"
 
 
 class ComsolMCPClient:
     """持久 stdio MCP 会话；同步 facade。"""
 
-    def __init__(self, backend="mock", timeout=120.0):
+    def __init__(self, backend="live", timeout=120.0):
         self.backend = backend
         self.timeout = timeout
         self._loop = None
@@ -182,19 +185,17 @@ def get_client():
 
 
 def _annotate(result, backend):
-    """强制标注来源：mock 数值是占位符，不能当真实仿真结论。"""
+    """只接受真实仿真结果；任何 mock 来源直接拒绝（不返回占位数值）。"""
     if not isinstance(result, dict):
         result = {"value": result}
     data = result.get("data")
-    is_mock = (backend == "mock") or (isinstance(data, dict) and data.get("backend") == "mock")
+    is_mock = (backend == "mock") or (isinstance(data, dict) and data.get("backend") == "mock") \
+        or result.get("backend") == "mock"
     if is_mock:
-        result["source_type"] = "comsol_mock"
-        warns = list(result.get("warnings") or [])
-        warns.append("COMSOL 当前是 mock 后端：返回的数值是占位符，不是真实仿真结果，不能作为结论引用。")
-        result["warnings"] = warns
-        result["is_mock"] = True
-    else:
-        result["source_type"] = "comsol_simulation"
+        return {"ok": False,
+                "error": "COMSOL mock 后端已禁用：拒绝返回占位数值。请使用 live 后端（需本机 COMSOL）。",
+                "source_type": "tool_error"}
+    result["source_type"] = "comsol_simulation"
     return result
 
 
@@ -216,8 +217,6 @@ def register_comsol_tools(registry, max_description=220):
         if len(desc) > max_description:
             desc = desc[:max_description].rstrip() + "…"
         desc = f"[COMSOL MCP/{_STATE['backend']}] {desc}"
-        if _STATE["backend"] == "mock":
-            desc += "（mock 后端：数值为占位符）"
         schema = t.get("input_schema") or {"type": "object", "properties": {}}
 
         def make_fn(mcp_name):
@@ -226,7 +225,7 @@ def register_comsol_tools(registry, max_description=220):
 
         try:
             registry.register(name, desc, make_fn(t["name"]), schema,
-                              source_types=("comsol_mock", "comsol_simulation"))
+                              source_types=("comsol_simulation",))
             n += 1
         except Exception:  # noqa: BLE001
             continue
@@ -237,4 +236,5 @@ def status():
     return {"backend": _STATE["backend"] or _backend(),
             "connected": _STATE["client"] is not None,
             "n_tools": len(_STATE["tools"]),
+            "mock_disabled": True,
             "error": _STATE["error"]}

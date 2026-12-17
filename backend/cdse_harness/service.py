@@ -285,10 +285,10 @@ class HarnessService:
 
         # ---------------- 样品谱系库（Manual v2 §4 / §5 / §35）----------------
         r.register("catalog_import_qdlab",
-                  "导入教学包（examples/qd_lab 或指定目录）的 samples/film/design24/observations 到样品谱系库（SQLite）。"
-                  "数据标 kind=synthetic。",
-                  lambda dir_path=None: catalog.import_qdlab(dir_path or str(REPO / "examples" / "qd_lab")),
-                  {"type": "object", "properties": {"dir_path": {"type": "string"}}},
+                  "把指定目录里真实实验数据（samples.csv/design24.csv/observations.csv）导入样品谱系库（SQLite）。"
+                  "必须显式给出 dir_path；不再默认导入任何教学示例数据。kind 以 CSV 的 kind 列为准。",
+                  lambda dir_path: catalog.import_qdlab(self._abs_path(dir_path)),
+                  {"type": "object", "properties": {"dir_path": {"type": "string"}}, "required": ["dir_path"]},
                   source_types=("catalog_import",))
         r.register("catalog_overview",
                   "题目里的「四个数字」：独立论文数 / 独立批次数 / 同批成膜前后配对数 / 同时含光学与尺寸变化的薄膜数；附缺失原因。",
@@ -305,7 +305,7 @@ class HarnessService:
                   source_types=("catalog_stats",))
         r.register("catalog_add_sample", "新增样品记录（state=solution|film|powder；parent_id 指向母批次）。",
                   lambda sample_id=None, parent_id=None, state="solution", batch=None, core=None,
-                  shell=None, ligand=None, source=None, locator=None, kind="synthetic", review="pending":
+                  shell=None, ligand=None, source=None, locator=None, kind="measured", review="pending":
                       catalog.add_sample({"sample_id": sample_id, "state": state, "batch": batch,
                                           "core": core, "shell": shell, "ligand": ligand,
                                           "source": source, "locator": locator, "kind": kind,
@@ -407,15 +407,19 @@ class HarnessService:
 
     # ---------------- helper tool impls ----------------
     def _plot_data(self, kind, path=None, peak_nm=None, title=None):
-        """绘图入口；path 走白名单校验，缺省用教学示例数据。"""
-        lab = REPO / "examples" / "qd_lab"
-        defaults = {"spectra_overlay": lab / "PL.csv", "film_compare": lab / "film.csv",
-                    "screen24": lab / "design24.csv"}
+        """绘图入口；path 走白名单校验。除 brus_curve（解析公式）外必须提供真实数据文件。
+
+        不再用 examples/qd_lab 教学合成数据兜底（2026-12-17 按用户要求拆除 mock 数据）：
+        缺 path 时明确报错，引导先拖入真实 CSV 上传或填写数据路径。
+        """
         if kind == "brus_curve":
             return plots.plot_brus_curve(peak_nm)
-        if kind not in defaults:
+        if kind not in ("spectra_overlay", "film_compare", "screen24"):
             raise ValueError(f"kind 可选 spectra_overlay / film_compare / screen24 / brus_curve；收到 {kind!r}")
-        target = self._abs_path(path) if path else defaults[kind]
+        if not path:
+            raise ValueError("needs_input: 未提供数据文件。请先把真实实验 CSV 拖进窗口上传（存 data/uploads），"
+                             "或在图表页填写仓库内数据文件路径；不再使用教学合成数据兜底。")
+        target = self._abs_path(path)
         if kind == "spectra_overlay":
             return plots.plot_spectra_overlay(target, title=title)
         if kind == "film_compare":

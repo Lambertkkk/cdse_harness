@@ -425,8 +425,9 @@ def _make_handler(service: HarnessService):
                     str(data.get("kind") or "spectra_overlay"), data.get("path"),
                     data.get("peak_nm"), data.get("title")))
             if route == "/api/catalog/import":
-                return self._send_json(catalog.import_qdlab(
-                    self._safe_path(data.get("dir_path")) if data.get("dir_path") else None))
+                if not data.get("dir_path"):
+                    return self._send_json({"error": "needs_input: 请提供真实实验数据目录（含 samples.csv/design24.csv/observations.csv）；不再默认导入教学示例。"}, 400)
+                return self._send_json(catalog.import_qdlab(self._safe_path(data.get("dir_path"))))
             if route == "/api/litlib/import":
                 return self._send_json(litlib.import_pdfs(
                     roots=data.get("roots"), into_kb=bool(data.get("into_kb"))))

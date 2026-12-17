@@ -12,7 +12,6 @@ export const SOURCE_META: Record<string, { label: string; cls: string }> = {
   notebook_record: { label: "实验记录", cls: "bg-emerald-50 text-emerald-700 border-emerald-200" },
   literature_extraction: { label: "文献抽取", cls: "bg-sky-50 text-sky-700 border-sky-200" },
   domain_reference: { label: "领域参考", cls: "bg-stone-100 text-stone-600 border-stone-200" },
-  comsol_mock: { label: "COMSOL mock", cls: "bg-amber-50 text-amber-700 border-amber-200" },
   comsol_simulation: { label: "COMSOL 仿真", cls: "bg-indigo-50 text-indigo-700 border-indigo-200" },
   geometry_construction: { label: "几何构造", cls: "bg-slate-100 text-slate-600 border-slate-200" },
   geometry_comparison: { label: "几何对比", cls: "bg-slate-100 text-slate-600 border-slate-200" },

@@ -778,15 +778,17 @@ class TestComsolMCP(unittest.TestCase):
         self.assertIn("comsol_model_create", names)
         self.assertIn("comsol_study_solve", names)
 
-    def test_mock_result_is_labelled(self):
-        """mock 后端返回的数值必须带 source_type=comsol_mock 与警告。"""
-        if not [n for n in self.svc.agent.registry.names() if n.startswith("comsol_")]:
-            self.skipTest("comsol-mcp 未启用")
-        r = self.svc.agent.registry.call("comsol_model_create", {"name": "t"})
-        if r.get("source_type") != "comsol_mock":
-            self.skipTest("当前不是 mock 后端")
-        self.assertTrue(r.get("is_mock"))
-        self.assertTrue(any("占位符" in w for w in (r.get("warnings") or [])))
+    def test_mock_backend_is_disabled(self):
+        """mock 后端已拆除：环境变量设 mock 视为 off；任何 mock 来源结果被拒绝（不返回占位数值）。"""
+        import os
+        from unittest import mock as _mock
+        from cdse_harness import mcp_bridge
+        with _mock.patch.dict(os.environ, {"CDSE_COMSOL_BACKEND": "mock"}):
+            self.assertEqual(mcp_bridge._backend(), "off")
+        r = mcp_bridge._annotate({"data": {"backend": "mock", "value": 350.0}}, "mock")
+        self.assertFalse(r.get("ok"))
+        self.assertEqual(r.get("source_type"), "tool_error")
+        self.assertIn("禁用", r.get("error") or "")
 
     def test_unknown_tool_does_not_crash(self):
         r = self.svc.agent.registry.call("comsol_nope", {})
@@ -794,8 +796,8 @@ class TestComsolMCP(unittest.TestCase):
 
     def test_source_types_allowed(self):
         from cdse_harness import harness
-        self.assertIn("comsol_mock", harness.ALLOWED_SOURCE_TYPES)
         self.assertIn("comsol_simulation", harness.ALLOWED_SOURCE_TYPES)
+        self.assertNotIn("comsol_mock", harness.ALLOWED_SOURCE_TYPES)
 
 
 class TestStructureVisualization(unittest.TestCase):

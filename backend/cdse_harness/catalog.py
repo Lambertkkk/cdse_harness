@@ -66,9 +66,10 @@ def _sha_text(s):
 # 导入：来自 QD_Lab 教学包（samples.csv / film.csv / design24.csv / observations.csv）
 # --------------------------------------------------------------------------
 def import_qdlab(dir_path, db_path=None, label_state="film"):
-    """导入教学包数据。samples.csv → samples；design24.csv → films（24 片设计）。
+    """导入指定目录的实验数据（samples.csv → samples；design24.csv → films，24 片设计）。
 
-    标签：kind=synthetic；review=checked（仅当源文件 review=checked）。
+    kind 以 CSV 的 kind 列为准（真实数据应填 measured/reported，教学示例为 synthetic）；
+    review 跟随源文件。函数名保留历史命名，目录必须由调用方显式给出。
     """
     d = pathlib.Path(dir_path)
     conn = _connect(db_path)
@@ -103,15 +104,17 @@ def import_qdlab(dir_path, db_path=None, label_state="film"):
                     conn.execute(
                         "INSERT OR REPLACE INTO samples VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
                         (sid, r.get("parent") or None, "film", r.get("block"), None, None, None,
-                         "QD_Lab/design24.csv", r.get("locator"), r.get("kind"), "checked", time.time()))
+                         str(dp), r.get("locator"), r.get("kind"), "checked", time.time()))
                     imported["films"] += 1
-            # 母液样品（S1/S2/S3）从 design24 的 parent 列补出来
-            for blk in sorted({str(r.get("block")) for r in _rows(dp)
-                               if r.get("parent")}):
+            # 母液样品（S1/S2/S3）从 design24 的 parent 列补出来；kind 跟随该批次行的 kind 列
+            _all_rows = _rows(dp)
+            for blk in sorted({str(r.get("block")) for r in _all_rows if r.get("parent")}):
+                _kind = next((r.get("kind") for r in _all_rows
+                              if str(r.get("block")) == blk and r.get("kind")), "measured")
                 conn.execute(
                     "INSERT OR IGNORE INTO samples VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
                     (f"S{blk}", None, "solution", blk, None, None, None,
-                     "QD_Lab/design24.csv", None, "synthetic", "checked", time.time()))
+                     str(dp), None, _kind, "checked", time.time()))
         # observations.csv（长表模板）
         op = d / "observations.csv"
         if op.exists():
@@ -126,9 +129,15 @@ def import_qdlab(dir_path, db_path=None, label_state="film"):
         conn.commit()
     finally:
         conn.close()
+    _is_example = False
+    try:
+        _is_example = d.resolve().is_relative_to((REPO / "examples").resolve())
+    except Exception:  # noqa: BLE001
+        pass
     return {"ok": True, "dir": str(d), "imported": imported, "db": str(db_path or DEFAULT_DB),
             "source_type": "catalog_import",
-            "warnings": ["教学包数据为合成示例（kind=synthetic），不能用于科研结论"]}
+            "warnings": (["该目录位于 examples/ 下，为教学合成示例（kind=synthetic），不能用于科研结论"]
+                         if _is_example else [])}
 
 
 def _num(v):

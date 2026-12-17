@@ -23,8 +23,8 @@ from .patents import load_patents, search_patents
 ALLOWED_SOURCE_TYPES = {"computed_descriptor", "heuristic_screening",
                         "literature_evidence", "patent_sample_evidence",
                         "model_prediction", "computed_from_spectrum", "evaluation_metric",
-                        # COMSOL MCP：mock 与真实仿真必须区分，不能混用
-                        "comsol_mock", "comsol_simulation",
+                        # COMSOL MCP：只允许真实仿真来源（mock 后端已禁用）
+                        "comsol_simulation",
                         # 结构几何：与实测、与 DFT 结果都必须区分
                         "geometry_construction", "geometry_comparison",
                         "vdw_cross_section", "geometry_export",

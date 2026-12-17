@@ -142,7 +142,7 @@ npx tsc --noEmit && npx vite build
 ### 样品谱系库（Manual v2 §4 / §5 / §35）
 
 `catalog.py` 建 SQLite（`data/catalog.sqlite3`）：papers / samples / films / observations / runs。
-`catalog_import_qdlab` 导入教学示例（`examples/qd_lab/`，24 片 design24 + 样品谱系）。
+`catalog_import_qdlab` 必须显式给出真实数据目录（含 samples.csv/design24.csv/observations.csv）才导入（不再默认导教学示例；`examples/qd_lab/` 仅作测试夹具保留）。
 `catalog_overview` 输出手册「四个数字」：独立论文数 / 独立批次数 / 同批成膜前后配对数 / 同时含光学+尺寸变化的薄膜数（附缺失原因）。
 
 判定口径：
@@ -157,9 +157,8 @@ npx tsc --noEmit && npx vite build
 `into_kb=true` 时把 PDF 按页切片入知识库，可被 `kb_search` 检索。
 只扫指定目录，不扫 LYSO 等无关文献；PDF 不复制进仓库；未做 OCR。
 
-OA 批量下载成品（`../CdSe文献2016-2026/`，921 篇 PDF + `download_log.csv`）用 `litlib_import_oa`：
-按日志直接建题录（DOI/年份/路径/sha256），`merged_2016_2026.csv` 补标题与期刊，不解析正文。
-当前本机题录 **925 条**（921 有 DOI + 4 篇缺 DOI）；样品页「OA 库」按钮触发。
+OA 批量下载成品（`../CdSe文献2016-2026/`，947 篇 PDF + `download_log.csv`）用 `litlib_import_oa`：
+按日志直接建题录（DOI/年份/路径/sha256），`merged_2016_2026.csv` 补标题与期刊；正文全文另走 `paper_kb` 导入（见上「本地论文全文库」，本机实测 **941 篇 / 31,607 切片**）。
 
 ### 防泄漏（Manual v2 §13 / §17）
 
@@ -182,7 +181,7 @@ OA 批量下载成品（`../CdSe文献2016-2026/`，921 篇 PDF + `download_log.
 接入 [`comsol-mcp`](https://pypi.org/project/comsol-mcp/)（PyPI，与 COMSOL 6.4 实测对照），把 COMSOL 的 24 个建模/求解工具挂到 CdSe agent 上，工具名加 `comsol_` 前缀。
 
 ```bash
-pip install comsol-mcp            # 已装；mock 后端无需 COMSOL 授权
+pip install comsol-mcp            # 已装（mock 后端已禁用，只走真实 COMSOL）
 pip install "comsol-mcp[comsol]"  # live 后端需要（mph + jpype1），已装
 ```
 
@@ -192,7 +191,7 @@ pip install "comsol-mcp[comsol]"  # live 后端需要（mph + jpype1），已装
 comsol-mcp doctor --backend live --check-live   # live_connected: true，6.3，48 个授权模块
 ```
 
-`CDSE_COMSOL_BACKEND` 控制后端：留空则自动（找到 COMSOL 用 `live`，找不到退回 `mock`）；也可显式设 `mock` / `live` / `off`。comsol-mcp 未安装或起不来时静默跳过，不影响原有 36 个工具。
+`CDSE_COMSOL_BACKEND` 控制后端：留空则自动（找到 COMSOL 用 `live`，找不到为 `off`，工具不注册并在状态里说明）；显式设 `mock` 视为 `off`（mock 已拆除，不再返回任何占位数值）。
 
 comsol-mcp 自带的探测只认 `Program Files\COMSOL\COMSOL6x` 布局，而本机是 `Program Files\COMSOL63`（少一层）。`mcp_bridge._find_comsol_bin()` 额外扫常见布局，并通过 `--local-comsol-bin` 传给 MCP 子进程；装在别处时用 `COMSOL_MCP_LOCAL_COMSOL_BIN` 显式指定。
 
@@ -210,7 +209,7 @@ python scripts/comsol-verify-thermal.py
 
 注意 `field_evaluate` 的 `points` 会吸附到最近网格节点，比较时必须用返回的 `nearest_coords` 处的解析值，否则会得到虚假误差（如 1.25 K）。
 
-**红线**：mock 后端返回的数值是占位符（如 `mean: 350.0`）。桥接层强制把 `source_type` 标为 `comsol_mock`、附 `is_mock: true` 与警告，agent 的 system prompt 也明确禁止把 mock 数值当物理结论引用。真实仿真结果标为 `comsol_simulation`。
+**红线**：只接受真实仿真结果（`source_type=comsol_simulation`）。mock 后端已禁用：桥接层拒绝任何来源为 mock 的结果并报错，agent 提示词禁止编造仿真数值或拿旧结果冒充本次结果。
 
 会话是**持久 stdio 连接**（后台线程 + 事件循环），因为 COMSOL 建模是有状态的多步流程（建几何 → 网格 → 求解 → 取场），每次调用重启进程会丢状态。
 

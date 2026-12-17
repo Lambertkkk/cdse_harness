@@ -26,16 +26,16 @@ export function AnalysisPanel({ showToast }: { showToast: (m: string) => void })
   const [digCal, setDigCal] = useState("");
   // 色域
   const [selfcheck, setSelfcheck] = useState<any>(null);
-  // 机理图
-  const [metric, setMetric] = useState("峰位红移");
-  const [value, setValue] = useState("+8");
+  // 机理图（不预填演示值：观察/假设须来自你的真实数据，空值提交会被后端要求补齐）
+  const [metric, setMetric] = useState("");
+  const [value, setValue] = useState("");
   const [unit, setUnit] = useState("nm");
-  const [evidence, setEvidence] = useState("E-001");
-  const [hyp, setHyp] = useState("再吸收增强（待验证）");
-  const [counter, setCounter] = useState("改变膜厚与测量几何，比较峰移幅度");
+  const [evidence, setEvidence] = useState("");
+  const [hyp, setHyp] = useState("");
+  const [counter, setCounter] = useState("");
   // xTB
   const [doctor, setDoctor] = useState<any>(null);
-  const [xyz, setXyz] = useState("3\nwater\nO 0.0 0.0 0.0\nH 0.76 0.0 0.58\nH -0.76 0.0 0.58\n");
+  const [xyz, setXyz] = useState("");
   const [approve, setApprove] = useState(false);
 
   const run = async (fn: () => Promise<any>, msg: string) => {
@@ -127,14 +127,14 @@ export function AnalysisPanel({ showToast }: { showToast: (m: string) => void })
         <section className="rounded-[var(--radius-card)] border border-[var(--color-line)] p-3.5">
           <div className="space-y-2">
             <div className="flex gap-2">
-              <input value={metric} onChange={(e) => setMetric(e.target.value)} placeholder="指标" className={inputCls} />
-              <input value={value} onChange={(e) => setValue(e.target.value)} placeholder="数值" className={inputCls} />
+              <input value={metric} onChange={(e) => setMetric(e.target.value)} placeholder="指标（如 峰位红移）" className={inputCls} />
+              <input value={value} onChange={(e) => setValue(e.target.value)} placeholder="数值（如 +8）" className={inputCls} />
               <input value={unit} onChange={(e) => setUnit(e.target.value)} placeholder="单位" className={inputCls} />
             </div>
-            <input value={evidence} onChange={(e) => setEvidence(e.target.value)} placeholder="证据号" className={inputCls} />
-            <input value={hyp} onChange={(e) => setHyp(e.target.value)} placeholder="假设" className={inputCls} />
+            <input value={evidence} onChange={(e) => setEvidence(e.target.value)} placeholder="证据号（如 E-001，须对应可核查的观察记录）" className={inputCls} />
+            <input value={hyp} onChange={(e) => setHyp(e.target.value)} placeholder="待验证假设（如 再吸收增强）" className={inputCls} />
             <input value={counter} onChange={(e) => setCounter(e.target.value)} placeholder="能推翻它的对照实验" className={inputCls} />
-            <button className={btnCls} disabled={busy}
+            <button className={btnCls} disabled={busy || !metric.trim() || !value.trim() || !evidence.trim() || !hyp.trim()}
               onClick={() => run(() => api.mechanism(
                 { metric, value, unit, evidence_id: evidence, verified: true },
                 [{ claim_id: "H1", text: hyp, evidence_ids: [], alternatives: ["团聚/能量迁移", "钝化受损"], counter_experiment: counter, support: "hypothesis" }]), "机理图已生成")}>
@@ -169,13 +169,14 @@ export function AnalysisPanel({ showToast }: { showToast: (m: string) => void })
             {doctor && !doctor.found && <span className="text-[11px] text-[var(--color-amber)]">未找到可执行文件</span>}
           </div>
           <textarea value={xyz} onChange={(e) => setXyz(e.target.value)} rows={5}
+            placeholder={"粘贴 xyz 坐标：第一行原子数，第二行注释，其后每行 元素 x y z（如从结构页 DFT 导出复制）"}
             className={`mt-3 ${inputCls} mono text-[11px]`} />
           <div className="mt-2 flex items-center gap-2">
             <label className="flex items-center gap-1.5 text-[11.5px] text-[var(--color-ink-2)]">
               <input type="checkbox" checked={approve} onChange={(e) => setApprove(e.target.checked)} />
               已获人工批准
             </label>
-            <button className={btnCls} disabled={busy}
+            <button className={btnCls} disabled={busy || !xyz.trim()}
               onClick={() => run(() => api.xtbRun(xyz, "sp", "gfn2", approve), "计算提交")}>
               {busy ? "计算中…" : "单点计算"}
             </button>

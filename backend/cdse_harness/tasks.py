@@ -117,8 +117,8 @@ TASKS = {
                   question="画哪种图？", hint="光谱叠加 / 膜对比 / 24 样筛选 / Brus 曲线",
                   options=["spectra_overlay", "film_compare", "screen24", "brus_curve"]),
             _slot("path", "数据文件", "path", default="",
-                  question="用哪个数据文件？（回「默认」用教学示例）",
-                  hint="PL.csv / film.csv / design24.csv，或拖入 CSV"),
+                  question="请给出要绘图的数据文件路径（真实实验 CSV；可先拖入窗口上传）。",
+                  hint="如 data/uploads/PL.csv，或白名单目录下的绝对路径；Brus 曲线不需要文件"),
             _slot("peak_nm", "峰位", "number", default=None, unit="nm",
                   question="Brus 曲线标哪个峰位（nm）？回「不用」跳过。", hint="如 530",
                   when={"kind": "brus_curve"}),
@@ -465,6 +465,17 @@ def advance(state, question, svc):
             continue
         if state["slots"].get(s["key"]) in (None, ""):
             skipped_optional.append(s["label"])
+
+    # 绘图任务的真实数据门槛：非 brus_curve 必须给文件路径（必填追问一次；不再用教学数据兜底）
+    if task_key == "plot" and state["slots"].get("kind") != "brus_curve" and not state["slots"].get("path"):
+        state["pending"] = "path"
+        state["asked"].append("path")
+        return {"kind": "task", "task": task_key, "task_name": spec["name"],
+                "status": "need_info", "slots": dict(state["slots"]),
+                "missing": ["path"],
+                "question": "请给出要绘图的数据文件路径（真实实验 CSV）。可以先把文件拖进窗口上传，上传后把路径填在这里。",
+                "hint": "仓库内相对路径或白名单绝对路径。Brus 曲线不需要文件，直接说「画 Brus 曲线」即可。",
+                "unit": None, "options": [], "filled": _filled_view(state)}
 
     # 6) 齐了 → 跑流水线
     runner = {"target_peak": _run_target_peak, "ligand_screen": _run_ligand_screen,
