@@ -1,0 +1,434 @@
+import { lazy, Suspense, useEffect, useState } from "react";
+import { AlertTriangle, Download } from "lucide-react";
+import type { PanelId, ToolRun, Turn } from "../lib/types";
+import { Card, Row, SourceChip, plotDownloads } from "./shared";
+import { ZoomableImage, plotAssetUrl } from "./ImageZoom";
+
+const MoleculeViewer = lazy(() =>
+  import("./MoleculeViewer").then((m) => ({ default: m.MoleculeViewer })));
+
+/** 配体 3D：按需拉取坐标，展示球棍模型 + 表面摆放。 */
+export function Ligand3D({ smiles, headgroup }: { smiles?: string; headgroup?: string }) {
+  const [mode, setMode] = useState<"ligand" | "surface">("ligand");
+  const [data, setData] = useState<any>(null);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const [nLig, setNLig] = useState(8);
+  const [tilt, setTilt] = useState(35);
+  const [radius, setRadius] = useState(25);
+  const [shell, setShell] = useState(0);
+  const [shellMat, setShellMat] = useState("ZnS");
+
+  useEffect(() => {
+    if (!smiles) return;
+    setBusy(true); setErr(null); setData(null);
+    const url = mode === "ligand"
+      ? `/api/struct/ligand3d?smiles=${encodeURIComponent(smiles)}`
+      : `/api/struct/surface?smiles=${encodeURIComponent(smiles)}&headgroup=${encodeURIComponent(headgroup || "carboxylate")}&n=${nLig}&tilt=${tilt}&radius=${radius}&shell=${shell}&shell_material=${encodeURIComponent(shellMat)}`;
+    fetch(url).then((r) => r.json())
+      .then((d) => { if (d.ok) setData(d); else setErr(d.error || "3D 生成失败"); })
+      .catch((e) => setErr(String(e?.message || e)))
+      .finally(() => setBusy(false));
+  }, [smiles, headgroup, mode, nLig, tilt, radius, shell, shellMat]);
+
+  if (!smiles) return null;
+  return (
+    <div className="mt-3 border-t border-[var(--color-line)] pt-2.5">
+      <div className="mb-2 flex items-center gap-1">
+        {([["ligand", "配体 3D"], ["surface", "表面包覆"]] as const).map(([id, label]) => (
+          <button key={id} onClick={() => setMode(id)}
+            className={`rounded-[7px] px-2 py-1 text-[11px] transition-colors ${mode === id
+              ? "bg-[var(--color-teal-soft)] font-medium text-[var(--color-teal)]"
+              : "text-[var(--color-ink-3)] hover:bg-[var(--color-rail)] hover:text-[var(--color-ink-2)]"}`}>
+            {label}
+          </button>
+        ))}
+        {data?.method && <span className="ml-auto text-[9.5px] text-[var(--color-ink-3)]">{data.method}</span>}
+      </div>
+      {mode === "surface" && (
+        <div className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[10.5px] text-[var(--color-ink-3)]">
+          <label className="flex items-center gap-1.5">
+            配体数
+            <input type="range" min={2} max={16} step={1} value={nLig}
+              onChange={(e) => setNLig(Number(e.target.value))} className="w-16 accent-[var(--color-teal)]" />
+            <span className="w-4 tabular-nums text-[var(--color-ink-2)]">{nLig}</span>
+          </label>
+          <label className="flex items-center gap-1.5">
+            倾角
+            <input type="range" min={0} max={90} step={5} value={tilt}
+              onChange={(e) => setTilt(Number(e.target.value))} className="w-16 accent-[var(--color-teal)]" />
+            <span className="w-7 tabular-nums text-[var(--color-ink-2)]">{tilt}°</span>
+          </label>
+          <label className="flex items-center gap-1.5">
+            核半径
+            <input type="range" min={10} max={50} step={1} value={radius}
+              onChange={(e) => setRadius(Number(e.target.value))} className="w-16 accent-[var(--color-teal)]" />
+            <span className="w-8 tabular-nums text-[var(--color-ink-2)]">{radius} Å</span>
+          </label>
+          <label className="flex items-center gap-1.5">
+            壳厚
+            <input type="range" min={0} max={12} step={1} value={shell}
+              onChange={(e) => setShell(Number(e.target.value))} className="w-16 accent-[var(--color-teal)]" />
+            <span className="w-7 tabular-nums text-[var(--color-ink-2)]">{shell} Å</span>
+          </label>
+          <select value={shellMat} onChange={(e) => setShellMat(e.target.value)}
+            className="rounded-[6px] border border-[var(--color-line-strong)] bg-white px-1.5 py-0.5 text-[10.5px] text-[var(--color-ink-2)]">
+            {["ZnS", "CdS", "ZnSe"].map((m) => <option key={m} value={m}>{m}</option>)}
+          </select>
+        </div>
+      )}
+      {busy && <div className="grid place-items-center rounded-[10px] border border-[var(--color-line)] bg-[var(--color-rail)] py-16 text-[11px] text-[var(--color-ink-3)]">生成 3D 构象…</div>}
+      {err && <div className="rounded-[10px] border border-[#fecaca] bg-[var(--color-danger-soft)] px-3 py-2 text-[11px] text-[var(--color-danger)]">{err}</div>}
+      {data && !busy && (
+        <>
+          <Suspense fallback={<div className="grid place-items-center rounded-[10px] border border-[var(--color-line)] bg-[var(--color-rail)] text-[11px] text-[var(--color-ink-3)]" style={{ height: mode === "ligand" ? 300 : 340 }}>加载 3D 引擎…</div>}>
+            <MoleculeViewer atoms={data.atoms} bonds={data.bonds} core={data.core}
+              shell={data.shell} height={mode === "ligand" ? 300 : 340} />
+          </Suspense>
+          <div className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1 text-[10px] text-[var(--color-ink-3)]">
+            {data.formula && <span>{data.formula}</span>}
+            {data.n_atoms != null && <span>{data.n_atoms} 原子</span>}
+            {data.forcefield_energy_kcal != null && <span>E = {data.forcefield_energy_kcal} kcal/mol</span>}
+            {data.min_interligand_gap_A != null && (
+              <span className={data.crowded ? "text-[var(--color-danger)]" : ""}>
+                配体间最近 {data.min_interligand_gap_A} Å{data.crowded ? "（重叠）" : ""}
+              </span>
+            )}
+            {data.contact_distance_A != null && <span>Cd–配位原子 ≈ {data.contact_distance_A} Å</span>}
+            {data.shell?.outer_A ? <span>壳 {data.shell.material || ""} {data.shell_thickness_A} Å（外径 {data.shell.outer_A} Å）</span> : null}
+            {data.coverage_fraction != null && <span>几何覆盖率 {Math.round(data.coverage_fraction * 100)}%</span>}
+          </div>
+          {data.warning && (
+            <p className="m-0 mt-1.5 text-[10px] leading-relaxed text-[var(--color-amber)]">{data.warning}</p>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
+
+export function LigandResult({ r }: { r: any }) {
+  const d = r.descriptor || {}; const c = r.compatibility || {};
+  return (
+    <Card title={d.chinese_name || d.canonical || "配体分析"} right={<SourceChip s="heuristic_screening" />}>
+      <div className="mb-3 flex items-end gap-3">
+        <div className="text-[30px] font-semibold leading-none text-[var(--color-teal)]">{c.score ?? "—"}<span className="ml-0.5 text-[12px] font-normal text-[var(--color-ink-3)]">/100</span></div>
+        <div className="flex-1">
+          <div className="h-1.5 w-full overflow-hidden rounded bg-[var(--color-line)]">
+            <div className="h-full rounded bg-[var(--color-teal)]" style={{ width: `${c.score ?? 0}%` }} />
+          </div>
+          <div className="mt-1 text-[10.5px] text-[var(--color-ink-3)]">{c.matrix} 初筛 · {c.grade} 级 · 非实测性能</div>
+        </div>
+      </div>
+      <dl className="grid grid-cols-2 gap-x-3 gap-y-1 text-[11.5px]">
+        <Row k="头基" v={d.headgroup ?? "—"} /><Row k="结合类型" v={d.binding_class ?? "—"} />
+        <Row k="链长" v={d.chain_carbons != null ? `C${d.chain_carbons}` : "—"} /><Row k="描述符来源" v={d.descriptor_source ?? "—"} />
+        {d.rdkit_mol_logp != null && <Row k="MolLogP" v={String(d.rdkit_mol_logp)} />}
+        {d.rdkit_tpsa != null && <Row k="TPSA" v={String(d.rdkit_tpsa)} />}
+        {d.rdkit_mw != null && <Row k="MW" v={String(d.rdkit_mw)} />}
+      </dl>
+      {(c.rationale || []).length > 0 && (
+        <ul className="mt-3 space-y-1 border-t border-[var(--color-line)] pt-2 text-[11.5px] text-[var(--color-ink-2)]">
+          {(c.rationale || []).map((x: string, i: number) => <li key={i} className="flex gap-1.5"><span className="text-[var(--color-ink-3)]">·</span>{x}</li>)}
+        </ul>
+      )}
+      {(r.evidence?.results || []).slice(0, 3).map((e: any, i: number) => (
+        <div key={i} className="mt-1.5 flex items-start gap-2 text-[11px]">
+          <SourceChip s="literature_evidence" />
+          <span className="min-w-0 truncate text-[var(--color-ink-2)]" title={e.title}>{e.title}</span>
+        </div>
+      ))}
+      {(r.evidence?.results || []).slice(0, 3).map((e: any, i: number) => e.doi && (
+        <a key={`d${i}`} href={`https://doi.org/${e.doi}`} target="_blank" rel="noreferrer"
+          className="mono block truncate text-[10.5px] text-[var(--color-teal)] hover:underline">{e.doi}</a>
+      ))}
+      <Ligand3D smiles={d.smiles} headgroup={d.headgroup} />
+    </Card>
+  );
+}
+
+export function RankingResult({ r }: { r: any }) {
+  const rows = r.ranking || [];
+  return (
+    <Card title={`${r.matrix || "COC"} 相容性初筛排序`} right={<SourceChip s="heuristic_screening" />}>
+      <div className="space-y-1.5">
+        {rows.map((x: any, i: number) => (
+          <div key={i} className="flex items-center gap-2 rounded-md bg-white px-2 py-1.5 text-[12px]">
+            <span className="w-4 text-center text-[10px] font-semibold text-[var(--color-ink-3)]">{i + 1}</span>
+            <span className="min-w-0 flex-1 truncate font-medium">{x.candidate}</span>
+            <div className="h-1.5 w-16 overflow-hidden rounded bg-[var(--color-line)]">
+              <div className="h-full rounded bg-[var(--color-teal)]" style={{ width: `${x.score ?? 0}%` }} />
+            </div>
+            <span className="w-8 text-right text-[11px] font-semibold text-[var(--color-teal)]">{x.score ?? "—"}</span>
+            <span className="w-4 text-center text-[10px] text-[var(--color-ink-3)]">{x.grade}</span>
+          </div>
+        ))}
+      </div>
+      {r.disclaimer && <p className="m-0 mt-2 text-[10.5px] leading-relaxed text-[var(--color-ink-3)]">{r.disclaimer}</p>}
+    </Card>
+  );
+}
+
+export function InverseResult({ r }: { r: any }) {
+  return (
+    <Card title={`逆向设计 · 目标 ${r.target_nm} nm`} right={<SourceChip s="model_prediction" />}>
+      <div className="overflow-x-auto">
+        <table className="w-full text-[11px]">
+          <thead><tr className="text-left text-[10px] uppercase tracking-wide text-[var(--color-ink-3)]">
+            <th className="py-1 pr-2">Cd/Se mM</th><th className="py-1 pr-2">OA/Cd</th><th className="py-1 pr-2">温度</th><th className="py-1 pr-2">时间</th><th className="py-1 text-right">预测峰位</th><th className="py-1 text-right">偏差</th>
+          </tr></thead>
+          <tbody>
+            {(r.candidates || []).map((c: any, i: number) => (
+              <tr key={i} className="border-t border-[var(--color-line)]">
+                <td className="py-1.5 pr-2 mono">{c.cd_mm}/{c.se_mm}</td><td className="py-1.5 pr-2 mono">{c.oa_cd_ratio}</td>
+                <td className="py-1.5 pr-2 mono">{c.t_reactor_c}°C</td><td className="py-1.5 pr-2 mono">{c.t_s}s</td>
+                <td className="py-1.5 text-right mono font-medium text-[var(--color-teal)]">{c.predicted_peak_nm} nm</td>
+                <td className="py-1.5 text-right mono">{c.deviation_nm > 0 ? "+" : ""}{c.deviation_nm}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {r.note && <p className="m-0 mt-2 text-[10.5px] leading-relaxed text-[var(--color-ink-3)]">{r.note}</p>}
+    </Card>
+  );
+}
+
+export function PredictResult({ r }: { r: any }) {
+  const p = r.predictions || {};
+  return (
+    <Card title="配方预测（CdSe 热注入 / CdSe_ML 工况）" right={<SourceChip s="model_prediction" />}>
+      <div className="grid grid-cols-2 gap-2">
+        {(["Peak_nm", "FWHM_nm"] as const).map((k) => (
+          <div key={k} className="rounded-lg bg-white p-2.5">
+            <div className="text-[10px] uppercase tracking-wide text-[var(--color-ink-3)]">{k === "Peak_nm" ? "峰位" : "半高宽"}</div>
+            <div className="mt-0.5 text-[20px] font-semibold text-[var(--color-teal)]">{p[k]?.mean ?? "—"}<span className="text-[11px] font-normal text-[var(--color-ink-3)]"> ± {p[k]?.std} nm</span></div>
+            <div className="mono mt-0.5 text-[10px] text-[var(--color-ink-3)]">95% 近似 {JSON.stringify(p[k]?.interval_approx_95)}</div>
+          </div>
+        ))}
+      </div>
+      {(r.warnings || []).map((w: string, i: number) => (
+        <div key={i} className="mt-2 flex gap-1.5 text-[10.5px] leading-relaxed text-[var(--color-amber)]"><AlertTriangle size={12} className="mt-0.5 shrink-0" />{w}</div>
+      ))}
+    </Card>
+  );
+}
+
+export function MaterialResult({ r }: { r: any }) {
+  return (
+    <Card title={r.name || "材料速查"} right={<SourceChip s="domain_reference" />}>
+      <div className="mb-2 text-[12px] font-medium">{r.formula}</div>
+      <dl className="space-y-1.5 text-[11.5px]">
+        <Row k="发光范围" v={r.emission_range_nm || "—"} />
+        <div><dt className="mb-0.5 text-[var(--color-ink-3)]">常用配体</dt><dd className="flex flex-wrap gap-1">{(r.ligands || []).map((l: string, i: number) => <span key={i} className="rounded border border-[var(--color-line)] bg-white px-1.5 py-0.5 text-[11px]">{l}</span>)}</dd></div>
+        <div><dt className="mb-0.5 text-[var(--color-ink-3)]">注意点</dt><dd><ul className="m-0 list-none space-y-1 p-0 text-[11.5px] text-[var(--color-ink-2)]">{(r.notes || []).map((n: string, i: number) => <li key={i} className="flex gap-1.5"><span className="text-[var(--color-ink-3)]">·</span>{n}</li>)}</ul></dd></div>
+      </dl>
+    </Card>
+  );
+}
+
+export function SpectraResult({ r }: { r: any }) {
+  const f = r.fit || {};
+  return (
+    <Card title={`光谱拟合 · ${r.file_name || ""}`} right={<SourceChip s="computed_from_spectrum" />}>
+      <div className="grid grid-cols-2 gap-2">
+        <Stat label="峰位" value={`${f.peak_nm ?? "—"} nm`} />
+        <Stat label="FWHM" value={`${f.fwhm_nm ?? "—"} nm`} />
+        <Stat label="RMSE" value={String(f.rmse ?? "—")} />
+        <Stat label="点数" value={String(r.points ?? "—")} />
+      </div>
+      <div className="mono mt-2 truncate text-[10px] text-[var(--color-ink-3)]" title={f.method}>{f.method}</div>
+    </Card>
+  );
+}
+
+function Stat({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="rounded-lg bg-white p-2">
+      <div className="text-[10px] uppercase tracking-wide text-[var(--color-ink-3)]">{label}</div>
+      <div className="mt-0.5 text-[15px] font-semibold text-[var(--color-teal)]">{value}</div>
+    </div>
+  );
+}
+
+export function ModelResult({ r }: { r: any }) {
+  const isAuto = !!r.best_model_id;
+  const met = r.metrics?.cv || r.metrics?.holdout || {};
+  return (
+    <Card title={isAuto ? `自动建模 · ${r.target}` : `模型训练 · ${r.target}`} right={<SourceChip s="model_prediction" />}>
+      <div className="mono text-[10.5px] text-[var(--color-ink-3)]">{isAuto ? r.best_model_id : r.model_id} · {isAuto ? r.best_model_type : r.model_type}</div>
+      {isAuto ? (
+        <div className="mt-2 space-y-1">
+          {(r.results || []).map((x: any) => (
+            <div key={x.model_type} className="flex justify-between rounded-md bg-white px-2 py-1 text-[11px]">
+              <span className="font-medium">{x.model_type}</span>
+              <span className="text-[var(--color-ink-3)]">
+                {x.error ? `失败：${x.error}` : `RMSE ${(x.metrics?.cv || x.metrics?.holdout || {}).rmse} · n=${x.n_rows_used}`}
+              </span>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <div className="mt-2 grid grid-cols-3 gap-1.5">
+          <Stat label="CV R²" value={String(met.r2 ?? "—")} />
+          <Stat label="RMSE" value={String(met.rmse ?? "—")} />
+          <Stat label="MAE" value={String(met.mae ?? "—")} />
+        </div>
+      )}
+      {(r.feature_importance || []).length > 0 && (
+        <dl className="mt-2 space-y-1 text-[11px]">
+          {r.feature_importance.slice(0, 4).map((x: any) => (
+            <Row key={x.feature} k={x.feature} v={`${(x.importance * 100).toFixed(0)}%`} />
+          ))}
+        </dl>
+      )}
+      {(r.warnings || []).slice(0, 2).map((w: string, i: number) => (
+        <p key={i} className="m-0 mt-1.5 text-[10px] leading-relaxed text-[var(--color-amber)]">{w}</p>
+      ))}
+    </Card>
+  );
+}
+
+export function ModelPredictResult({ r }: { r: any }) {
+  if (r.candidates) {
+    return (
+      <Card title="下一批实验建议" right={<SourceChip s="model_prediction" />}>
+        <div className="space-y-1">
+          {(r.candidates || []).map((c: any, i: number) => (
+            <div key={i} className="rounded-md bg-white px-2 py-1.5 text-[10.5px]">
+              <div className="flex justify-between">
+                <span className="font-medium">{i + 1}. {c.predicted_mean} ± {c.predicted_std}</span>
+                <span className="text-[var(--color-ink-3)]">acq {c.acquisition}</span>
+              </div>
+              <div className="mono mt-0.5 truncate text-[10px] text-[var(--color-ink-3)]">
+                {Object.entries(c.inputs).map(([k, v]) => `${k}=${v}`).join(" · ")}
+              </div>
+            </div>
+          ))}
+        </div>
+      </Card>
+    );
+  }
+  const p = r.prediction || {};
+  return (
+    <Card title={`模型预测 · ${r.target}`} right={<SourceChip s="model_prediction" />}>
+      <div className="text-[24px] font-semibold text-[var(--color-teal)]">
+        {p.mean ?? "—"}<span className="ml-1 text-[12px] font-normal text-[var(--color-ink-3)]">± {p.std}</span>
+      </div>
+      <div className="mt-1 text-[10.5px] text-[var(--color-ink-3)]">95% 近似区间 {p.interval_approx_95?.join(" ~ ")} · n={r.n_train}</div>
+      {(r.warnings || []).map((w: string, i: number) => (
+        <p key={i} className="m-0 mt-1.5 text-[10px] leading-relaxed text-[var(--color-amber)]">{w}</p>
+      ))}
+    </Card>
+  );
+}
+
+export function BrusResult({ r }: { r: any }) {
+  const p = r.parameters || {};
+  return (
+    <Card title="Brus 方程粒径估计" right={<SourceChip s="computed_from_spectrum" />}>
+      <div className="text-[24px] font-semibold text-[var(--color-teal)]">{r.diameter_nm ?? "—"}<span className="ml-1 text-[12px] font-normal text-[var(--color-ink-3)]">nm</span></div>
+      <dl className="mt-2 space-y-1 text-[11px]">
+        <Row k="输入 1S 峰" v={`${r.input_peak_nm} nm`} />
+        <Row k="me / mh / ε" v={`${p.me} / ${p.mh} / ${p.eps}`} />
+        <Row k="体相带隙" v={`${p.bulk_gap_ev} eV`} />
+      </dl>
+      {r.note && <p className="m-0 mt-2 text-[10.5px] leading-relaxed text-[var(--color-ink-3)]">{r.note}</p>}
+    </Card>
+  );
+}
+
+export function EvalResult({ r }: { r: any }) {
+  const t = r.targets || {};
+  return (
+    <Card title="配方模型评测" right={<SourceChip s="evaluation_metric" />}>
+      <div className="mb-2 text-[10.5px] text-[var(--color-ink-3)]">{r.dataset}</div>
+      <div className="grid grid-cols-2 gap-2">
+        <Stat label="Peak MAE" value={`${t.Peak_nm?.mae ?? "—"} nm`} />
+        <Stat label="FWHM MAE" value={`${t.FWHM_nm?.mae ?? "—"} nm`} />
+      </div>
+    </Card>
+  );
+}
+
+export function ExtractResult({ r }: { r: any }) {
+  const e = r.extracted || {};
+  return (
+    <Card title={`文献抽取 · ${r.file || ""}`} right={<SourceChip s="literature_extraction" />}>
+      <dl className="grid grid-cols-2 gap-x-3 gap-y-1 text-[11.5px]">
+        {Object.entries(e).filter(([k]) => k !== "evidence").map(([k, v]) => (
+          <Row key={k} k={k} v={Array.isArray(v) ? (v.length ? v.join(",") : "—") : v == null ? "—" : String(v)} />
+        ))}
+      </dl>
+      <div className="mt-2 flex items-center justify-between">
+        <span className="text-[10.5px] text-[var(--color-ink-3)]">置信度 {r.confidence} · {r.status}</span>
+        <span className="rounded border border-[var(--color-amber)]/40 bg-[var(--color-amber-soft)] px-1.5 py-0.5 text-[10px] text-[var(--color-amber)]">待人工确认</span>
+      </div>
+      {(r.evidence || []).slice(0, 3).map((x: any, i: number) => (
+        <div key={i} className="mt-1.5 rounded bg-white px-2 py-1.5 text-[10.5px] text-[var(--color-ink-2)]">
+          <span className="mono text-[var(--color-ink-3)]">p.{x.page} · {x.field}</span> — {String(x.text || "").slice(0, 140)}
+        </div>
+      ))}
+    </Card>
+  );
+}
+
+/** 工具产物卡：图（plot_data/digitize/mechanism）与建模结果直接显示在对话里，不必去右栏翻。 */
+export function PlotToolCard({ t, onOpenPanel }: { t: ToolRun; onOpenPanel?: (p: PanelId) => void }) {
+  const r = t.result || {};
+  const files = r.files || {};
+  const src = plotAssetUrl(files.png || files.overlay || files.svg);
+  if (!src) return null;
+  const isAnalysis = t.name === "digitize_trace" || t.name === "mechanism_diagram";
+  const title = t.name === "plot_data"
+    ? ({ spectra_overlay: "光谱叠加", film_compare: "膜对比", screen24: "24 样筛选", brus_curve: "Brus 曲线" } as Record<string, string>)[r.kind] || "生成的图"
+    : t.name === "digitize_trace" ? "读图叠图校样" : t.name === "mechanism_diagram" ? "机理证据图" : "生成的图";
+  const downloads = plotDownloads(files);
+  return (
+    <div className="overflow-hidden rounded-[12px] border border-[var(--color-line)] bg-white">
+      <div className="flex items-center gap-2 border-b border-[var(--color-line)] px-3.5 py-2">
+        <span className="text-[11.5px] font-semibold text-[var(--color-ink-2)]">{title}</span>
+        <SourceChip s={r.source_type || "plot_artifact"} />
+        <span className="ml-auto flex items-center gap-1.5">
+          {downloads.map((d) => (
+            <a key={d.label} href={d.href} download title={`下载 ${d.label}`}
+              className="inline-flex items-center gap-1 rounded-[6px] border border-[var(--color-line-strong)] px-1.5 py-0.5 text-[10.5px] text-[var(--color-ink-2)] transition-colors hover:border-[var(--color-teal)] hover:text-[var(--color-teal)]">
+              <Download size={10} />{d.label}
+            </a>
+          ))}
+          {onOpenPanel && (
+            <button onClick={() => onOpenPanel(isAnalysis ? "analysis" : "plots")}
+              className="rounded-[6px] px-1.5 py-0.5 text-[10.5px] text-[var(--color-teal)] transition-colors hover:bg-[var(--color-teal-soft)]">
+              在右侧面板打开
+            </button>
+          )}
+        </span>
+      </div>
+      <div className="p-3.5">
+        <ZoomableImage src={src} alt={r.caption || title} caption={r.caption} downloads={downloads} />
+        {(r.warnings || []).slice(0, 2).map((w: string, i: number) => (
+          <p key={i} className="m-0 mt-2 text-[10.5px] leading-relaxed text-[var(--color-amber)]">{w}</p>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+export function InlineArtifacts({ turn, onOpenPanel }: { turn: Turn; onOpenPanel?: (p: PanelId) => void }) {
+  const plots = turn.tools.filter((t) => t.ok !== false && (t.result?.files?.png || t.result?.files?.svg || t.result?.files?.overlay));
+  const models = turn.tools.filter((t) => t.ok !== false && !t.result?.error
+    && (/^model_(train|auto)$/.test(t.name) || /^model_(predict|suggest)$/.test(t.name)));
+  if (!plots.length && !models.length) return null;
+  return (
+    <div className="space-y-2.5">
+      {plots.map((t) => <PlotToolCard key={`p-${t.id}`} t={t} onOpenPanel={onOpenPanel} />)}
+      {models.map((t) => (
+        <div key={`m-${t.id}`}>
+          {/^model_(train|auto)$/.test(t.name)
+            ? <ModelResult r={t.result || {}} />
+            : <ModelPredictResult r={t.result || {}} />}
+        </div>
+      ))}
+    </div>
+  );
+}
