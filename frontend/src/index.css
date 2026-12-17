@@ -120,11 +120,14 @@ body {
 }
 .btn-ghost:hover { background-color: #f4f4f5; color: var(--color-ink); }
 
-/* thin focus ring for keyboard users only */
-:where(button, a, input, textarea, select):focus-visible {
+/* thin focus ring for keyboard users only。
+   不覆盖 input/textarea：它们各自有边框/容器级 focus 高亮（.ctl-input、输入框 focus-within），
+   全局描边会压过 Tailwind 的 outline-none 形成突兀矩形框（实测 bug）。 */
+:where(button, a, select):focus-visible {
   outline: 2px solid var(--color-teal);
   outline-offset: 1px;
 }
+textarea:focus-visible { outline: none; }
 
 /* ---- frameless window: drag regions ---- */
 .titlebar { -webkit-app-region: drag; app-region: drag; user-select: none; }
