@@ -121,14 +121,14 @@ function AnswerBlock({ text }: { text: string }) {
     if (!table.length) return;
     out.push(
       <div key={`t${key}`} className="my-1 overflow-x-auto rounded-lg border border-[var(--color-line)]">
-        <table className="w-full text-[12px]">
+        <table className="w-full text-[12.5px]">
           <thead><tr className="bg-[var(--color-rail)] text-left text-[10.5px] uppercase tracking-wide text-[var(--color-ink-3)]">
-            {table[0].map((c, j) => <th key={j} className="px-2.5 py-1.5 font-semibold"><Inline text={c} /></th>)}
+            {table[0].map((c, j) => <th key={j} className="px-3 py-2 font-semibold"><Inline text={c} /></th>)}
           </tr></thead>
           <tbody>
             {table.slice(1).map((row, r) => (
               <tr key={r} className="border-t border-[var(--color-line)] odd:bg-white/60">
-                {row.map((c, j) => <td key={j} className="px-2.5 py-1.5 align-top text-[var(--color-ink-2)]"><Inline text={c} /></td>)}
+                {row.map((c, j) => <td key={j} className="px-3 py-2 align-top text-[var(--color-ink-2)]"><Inline text={c} /></td>)}
               </tr>
             ))}
           </tbody>
@@ -164,7 +164,7 @@ function AnswerBlock({ text }: { text: string }) {
     out.push(<p key={i} className="m-0"><Inline text={s} /></p>);
   });
   flushTable(99999);
-  return <div className="space-y-1 text-[13.5px] leading-relaxed text-[var(--color-ink)]">{out}</div>;
+  return <div className="space-y-1.5 text-[14px] leading-relaxed text-[var(--color-ink)]">{out}</div>;
 }
 
 const TOOL_LABEL: Record<string, string> = {
@@ -243,7 +243,7 @@ function ToolRow({ t }: { t: ToolRun }) {
 /** 任务成品：实验单（image / kv / table / list / text 五种块）。 */
 function DeliverableCard({ d, onOpenPanel }: { d: Deliverable; onOpenPanel?: (p: PanelId) => void }) {
   return (
-    <div className="space-y-3">
+    <div className="space-y-4">
       {d.sections.map((s, i) => {
         if (s.type === "image") {
           const src = plotAssetUrl(s.png || s.overlay || s.svg);
@@ -267,10 +267,10 @@ function DeliverableCard({ d, onOpenPanel }: { d: Deliverable; onOpenPanel?: (p:
         if (s.type === "kv") {
           return (
             <div key={i}>
-              <div className="mb-1 text-[10.5px] font-medium uppercase tracking-wide text-[var(--color-ink-3)]">{s.title}</div>
-              <dl className="grid grid-cols-2 gap-x-4 gap-y-1 rounded-[10px] border border-[var(--color-line)] bg-white px-3 py-2 text-[12px]">
+              <div className="mb-2 text-[12px] font-medium uppercase tracking-wide text-[var(--color-ink-3)]">{s.title}</div>
+              <dl className="grid grid-cols-2 gap-x-5 gap-y-1.5 rounded-[10px] border border-[var(--color-line)] bg-white px-3.5 py-2.5 text-[13px] leading-relaxed">
                 {(s.items || []).map((it: any, j: number) => (
-                  <div key={j} className="flex items-baseline justify-between gap-2 border-b border-dashed border-[var(--color-line)] pb-1 last:border-0">
+                  <div key={j} className="flex items-baseline justify-between gap-3 border-b border-dashed border-[var(--color-line)] pb-1.5 last:border-0">
                     <dt className="shrink-0 text-[var(--color-ink-3)]">{it[0]}</dt>
                     <dd className="m-0 min-w-0 truncate text-right font-medium tabular-nums text-[var(--color-ink)]" title={String(it[1])}>{it[1]}</dd>
                   </div>
@@ -282,13 +282,13 @@ function DeliverableCard({ d, onOpenPanel }: { d: Deliverable; onOpenPanel?: (p:
         if (s.type === "table") {
           return (
             <div key={i}>
-              <div className="mb-1 text-[10.5px] font-medium uppercase tracking-wide text-[var(--color-ink-3)]">{s.title}</div>
+              <div className="mb-2 text-[12px] font-medium uppercase tracking-wide text-[var(--color-ink-3)]">{s.title}</div>
               <div className="overflow-x-auto rounded-[10px] border border-[var(--color-line)] bg-white">
-                <table className="w-full border-collapse text-[11.5px]">
+                <table className="w-full border-collapse text-[12.5px]">
                   <thead>
                     <tr className="bg-[var(--color-rail)]">
                       {(s.columns || []).map((c, j) => (
-                        <th key={j} className="whitespace-nowrap px-2 py-1.5 text-left font-medium text-[var(--color-ink-2)]">{c}</th>
+                        <th key={j} className="whitespace-nowrap px-3 py-2 text-left font-medium text-[var(--color-ink-2)]">{c}</th>
                       ))}
                     </tr>
                   </thead>
@@ -296,14 +296,14 @@ function DeliverableCard({ d, onOpenPanel }: { d: Deliverable; onOpenPanel?: (p:
                     {(s.rows || []).map((r, j) => (
                       <tr key={j} className={j === 0 ? "bg-[var(--color-teal-soft)]/40" : ""}>
                         {r.map((c, k) => (
-                          <td key={k} title={String(c)} className="whitespace-nowrap px-2 py-1 tabular-nums text-[var(--color-ink)]">{c}</td>
+                          <td key={k} title={String(c)} className="whitespace-nowrap px-3 py-2 tabular-nums text-[var(--color-ink)]">{c}</td>
                         ))}
                       </tr>
                     ))}
                   </tbody>
                 </table>
               </div>
-              {s.note && <p className="m-0 mt-1 text-[10px] leading-relaxed text-[var(--color-ink-3)]">{s.note}</p>}
+              {s.note && <p className="m-0 mt-1.5 text-[11px] leading-relaxed text-[var(--color-ink-3)]">{s.note}</p>}
             </div>
           );
         }
@@ -311,8 +311,8 @@ function DeliverableCard({ d, onOpenPanel }: { d: Deliverable; onOpenPanel?: (p:
           const warn = s.tone === "warn";
           return (
             <div key={i}>
-              <div className="mb-1 text-[10.5px] font-medium uppercase tracking-wide text-[var(--color-ink-3)]">{s.title}</div>
-              <ul className="m-0 space-y-1 pl-0 text-[11.5px] leading-relaxed text-[var(--color-ink-2)]">
+              <div className="mb-2 text-[12px] font-medium uppercase tracking-wide text-[var(--color-ink-3)]">{s.title}</div>
+              <ul className="m-0 space-y-1.5 pl-0 text-[13px] leading-relaxed text-[var(--color-ink-2)]">
                 {(s.items || []).map((it: string, j: number) => (
                   <li key={j} className="flex gap-2">
                     {/^\d+\./.test(it)
@@ -327,15 +327,15 @@ function DeliverableCard({ d, onOpenPanel }: { d: Deliverable; onOpenPanel?: (p:
         }
         return (
           <div key={i}>
-            <div className="mb-1 text-[10.5px] font-medium uppercase tracking-wide text-[var(--color-ink-3)]">{s.title}</div>
-            <p className="m-0 text-[11.5px] leading-relaxed text-[var(--color-ink-2)]">{s.text}</p>
+            <div className="mb-2 text-[12px] font-medium uppercase tracking-wide text-[var(--color-ink-3)]">{s.title}</div>
+            <p className="m-0 text-[13px] leading-relaxed text-[var(--color-ink-2)]">{s.text}</p>
           </div>
         );
       })}
       {(d.caveats || []).length > 0 && (
-        <div className="space-y-1 rounded-[10px] border border-[var(--color-amber)]/25 bg-[var(--color-amber-soft)] px-3 py-2">
+        <div className="space-y-1.5 rounded-[10px] border border-[var(--color-amber)]/25 bg-[var(--color-amber-soft)] px-3.5 py-2.5">
           {d.caveats!.map((c, i) => (
-            <p key={i} className="m-0 flex gap-1.5 text-[11px] leading-relaxed text-[var(--color-amber)]">
+            <p key={i} className="m-0 flex gap-1.5 text-[12px] leading-relaxed text-[var(--color-amber)]">
               <AlertTriangle size={12} className="mt-0.5 shrink-0" />{c}
             </p>
           ))}
@@ -397,10 +397,10 @@ function TaskCard({ t, onPick, onOpenPanel }: { t: TaskResult; onPick?: (v: stri
   const d = t.deliverable;
   if (!d) return null;
   return (
-    <div className="rounded-[12px] border border-[var(--color-line-strong)] bg-white p-3.5">
-      <div className="mb-3 flex items-baseline gap-2">
-        <span className="shrink-0 text-[10.5px] font-medium text-[var(--color-ink-3)]">{t.task_name}</span>
-        <h3 className="m-0 text-[14.5px] font-semibold text-[var(--color-ink)]">{d.title}</h3>
+    <div className="rounded-[12px] border border-[var(--color-line-strong)] bg-white p-4">
+      <div className="mb-3.5 flex items-baseline gap-2">
+        <span className="shrink-0 text-[11px] font-medium text-[var(--color-ink-3)]">{t.task_name}</span>
+        <h3 className="m-0 text-[15.5px] font-semibold text-[var(--color-ink)]">{d.title}</h3>
       </div>
       <DeliverableCard d={d} onOpenPanel={onOpenPanel} />
     </div>
