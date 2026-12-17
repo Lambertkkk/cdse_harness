@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { AlertTriangle, ArrowUp, CheckCircle2, ChevronDown } from "lucide-react";
+import { AlertTriangle, ArrowUp, Check, CheckCircle2, ChevronDown, Loader2 } from "lucide-react";
 import type { Deliverable, PanelId, TaskResult, ToolRun, Turn } from "../lib/types";
 import { SourceChip, plotDownloads } from "./shared";
 import { Button } from "./ui/Button";
@@ -39,23 +39,44 @@ export function Welcome({ onPick, disabled }: { onPick: (q: string) => void; dis
   );
 }
 
+/** 流式进行中的一根工具行（SSE tool_call_start/end 实时上屏）。ok=null 表示运行中。 */
+export interface LiveTool {
+  callId: string; name: string; args?: string; ok?: boolean | null; summary?: string; durationMs?: number;
+}
+
 /**
- * 进行中的那一轮：先回显用户气泡，再显示「正在处理」。
+ * 进行中的那一轮：先回显用户气泡，再实时显示工具行（流式），最后是处理中状态。
  * orb 的 state 用 working（运行中的动画），text colour 跟随当前文字色。
  */
-export function PendingTurn({ text }: { text: string }) {
+export function PendingTurn({ text, tools }: { text: string; tools?: LiveTool[] }) {
   return (
     <div className="space-y-2.5">
       <div className="flex justify-end">
         <div className="max-w-[82%] rounded-[16px] rounded-br-[4px] bg-[#f4f4f5] px-3.5 py-2 text-[13px] text-[var(--color-ink)]">{text}</div>
       </div>
+      {(tools || []).map((t) => (
+        <div key={t.callId} className="flex items-center gap-2 rounded-[10px] border border-[var(--color-line)] bg-[var(--color-rail)] px-2.5 py-[7px]">
+          {t.ok === null || t.ok === undefined
+            ? <Loader2 size={13} className="shrink-0 animate-spin text-[var(--color-teal)]" />
+            : t.ok
+              ? <Check size={13} className="shrink-0 text-[var(--color-ink-3)]" />
+              : <AlertTriangle size={13} className="shrink-0 text-[var(--color-danger)]" />}
+          <span className="shrink-0 text-[11.5px] font-medium text-[var(--color-ink-2)]">{TOOL_LABEL[t.name] || t.name}</span>
+          <span className="min-w-0 flex-1 truncate text-[11px] text-[var(--color-ink-3)]">
+            {t.ok ? (t.summary || "") : (t.args ? describeArgs(t.args) : "")}
+          </span>
+          {t.durationMs != null && t.durationMs > 3000 && (
+            <span className="shrink-0 text-[10px] tabular-nums text-[var(--color-ink-3)]">{t.durationMs} ms</span>
+          )}
+        </div>
+      ))}
       <div
         aria-live="polite"
         className="relative flex items-center gap-2.5 overflow-hidden rounded-[12px] border border-[var(--color-line)] bg-white px-3 py-2.5 text-[12px] text-[var(--color-ink-3)]"
       >
         <Beam paint="halo" edge="border" shape="comet" active className="rounded-[12px]" />
-        <ThinkingOrb state="working" detail="mini" paint="halo" className="size-4 shrink-0 text-[var(--color-teal)]" />
-        <span>正在查询工具与知识库…</span>
+        <ThinkingOrb state={tools?.length ? "writing" : "searching"} detail="mini" paint="halo" className="size-4 shrink-0 text-[var(--color-teal)]" />
+        <span>{tools?.length ? "正在汇总回答…" : "正在查询工具与知识库…"}</span>
       </div>
     </div>
   );
@@ -92,7 +113,7 @@ export function TurnView({ turn, onPick, onOpenPanel, onSelect }: {
       <div className="flex items-center gap-2 text-[10.5px] text-[var(--color-ink-3)]">
         <span>{turn.mode === "llm" ? "LLM" : turn.mode === "task" ? "任务流程" : turn.mode === "local" ? "本地工具" : "离线"}</span>
         {turn.model && <span>· {turn.model}</span>}
-        {turn.elapsedMs != null && <span>· {Math.round(turn.elapsedMs)} ms</span>}
+        {turn.elapsedMs != null && turn.elapsedMs > 3000 && <span>· {Math.round(turn.elapsedMs)} ms</span>}
         <Button variant="ghost" size="xs" className="ml-auto"
           onClick={() => navigator.clipboard?.writeText(turn.answer).catch(() => {})}>复制</Button>
       </div>
@@ -219,11 +240,11 @@ function ToolRow({ t }: { t: ToolRun }) {
       <button onClick={() => setOpen((v) => !v)} aria-expanded={open}
         className="flex w-full items-center gap-2 px-2.5 py-[7px] text-left transition-colors hover:bg-[#f4f4f5]">
         {t.ok !== false
-          ? <CheckCircle2 size={13} className="shrink-0 text-[var(--color-green)]" />
+          ? <Check size={13} className="shrink-0 text-[var(--color-ink-3)]" />
           : <AlertTriangle size={13} className="shrink-0 text-[var(--color-danger)]" />}
         <span className="shrink-0 text-[11.5px] font-medium text-[var(--color-ink-2)]">{label}</span>
         <span className="min-w-0 flex-1 truncate text-[11px] text-[var(--color-ink-3)]">{detail}</span>
-        {t.durationMs != null && <span className="shrink-0 text-[10px] tabular-nums text-[var(--color-ink-3)]">{t.durationMs} ms</span>}
+        {t.durationMs != null && t.durationMs > 3000 && <span className="shrink-0 text-[10px] tabular-nums text-[var(--color-ink-3)]">{t.durationMs} ms</span>}
         <ChevronDown size={13} className={`shrink-0 text-[var(--color-ink-3)] transition-transform ${open ? "rotate-180" : ""}`} />
       </button>
       {open && (

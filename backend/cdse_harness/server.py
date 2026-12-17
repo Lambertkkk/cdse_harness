@@ -29,6 +29,7 @@ import base64
 import contextlib
 import json
 import pathlib
+import queue
 import threading
 import traceback
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -266,6 +267,8 @@ def _make_handler(service: HarnessService):
                 data = self._read_json()
             except Exception as exc:
                 return self._send_json({"error": f"invalid JSON: {exc}"}, 400)
+            if route == "/api/chat/stream":
+                return self._handle_chat_stream(data)
             try:
                 with lock_for_route(route, data):
                     return self._dispatch_post(route, data)
@@ -274,6 +277,40 @@ def _make_handler(service: HarnessService):
             except Exception as exc:  # noqa: BLE001
                 return self._send_json({"error": f"{type(exc).__name__}: {exc}",
                                         "trace": traceback.format_exc()[-2000:]}, 500)
+
+        def _handle_chat_stream(self, data):
+            """SSE 流式对话：run_session 的事件（工具开始/结束等）逐帧推送，前端实时上屏工具行；
+            末帧 {type: done, result} 为与 /api/chat 相同的完整响应。工作线程持会话锁，主线程只写帧。"""
+            q: "queue.Queue[dict]" = queue.Queue()
+
+            def worker():
+                try:
+                    with lock_for_route("/api/chat", data):
+                        cfg = providers.resolve_llm_config(
+                            data.get("plugin") or None, model=data.get("model") or None)
+                        res = service.run_session(
+                            data.get("question") or "",
+                            session_id=data.get("session_id"),
+                            mode="llm", llm_cfg=cfg,
+                            on_event=lambda ev: q.put(ev))
+                    q.put({"type": "done", "result": res})
+                except Exception as exc:  # noqa: BLE001
+                    q.put({"type": "__error", "error": f"{type(exc).__name__}: {exc}"})
+
+            threading.Thread(target=worker, daemon=True, name="chat-stream").start()
+            self.send_response(200)
+            self.send_header("Content-Type", "text/event-stream; charset=utf-8")
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            try:
+                while True:
+                    ev = q.get()
+                    self.wfile.write(f"data: {json.dumps(ev, ensure_ascii=False, default=str)}\n\n".encode("utf-8"))
+                    self.wfile.flush()
+                    if ev.get("type") in ("done", "__error"):
+                        break
+            except (BrokenPipeError, ConnectionResetError, OSError):
+                pass  # 客户端已离开：工作线程继续跑完（结果丢弃），不影响服务
 
         def _dispatch_post(self, route, data):
             if route == "/api/sessions":

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Atom, BookOpen, Beaker, FlaskConical, FolderOpen, Gauge, Hexagon, Layers, Library,
-  MessageSquarePlus, Plug, Settings2, Sparkles, Thermometer, Upload, X, ChevronDown,
+  MessageSquarePlus, Plug, Search, Settings2, Sparkles, Thermometer, Upload, X, ChevronDown,
   CircleDot, Network, FileText, BarChart3, Loader2, ArrowUp, ArrowDown, PanelRight, PanelLeft, GripVertical, Paperclip,
 } from "lucide-react";
 import { api } from "./lib/api";
@@ -10,13 +10,14 @@ import { toast } from "sonner";
 import { Toaster } from "./components/ui/Toaster";
 import { Tip, TooltipProvider } from "./components/ui/Tooltip";
 import { Button } from "./components/ui/Button";
+import { Input } from "./components/ui/Input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./components/ui/Select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "./components/ui/Tabs";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "./components/ui/DropdownMenu";
 import { PlotsPanel } from "./components/PlotsPanel";
 import { CatalogPanel } from "./components/CatalogPanel";
 import { AnalysisPanel } from "./components/AnalysisPanel";
-import { PendingTurn, TurnView, Welcome } from "./components/Conversation";
+import { PendingTurn, TurnView, Welcome, type LiveTool } from "./components/Conversation";
 import { EvidencePanel, ResultsPanel } from "./components/panels/ResultsPanels";
 import { ModelsPanel } from "./components/panels/ModelsPanel";
 import { SpectraPanel } from "./components/panels/SpectraPanel";
@@ -69,6 +70,7 @@ export function App() {
   const [busy, setBusy] = useState(false);
   // 提交后先回显用户气泡与进行中状态，否则长请求期间界面完全没反应
   const [pending, setPending] = useState<{ text: string } | null>(null);
+  const [pendingTools, setPendingTools] = useState<LiveTool[]>([]);
   // 本地自动化定时任务已拆除：它每 30 分钟往当前会话塞轮次，正是重复会话的来源；
   // 需要时直接在对话框里说一句即可走同一本地工具链。
   const [panel, setPanel] = useState<PanelId>("results");
@@ -97,6 +99,7 @@ export function App() {
   const [kbStats, setKbStats] = useState<any>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
+  const [sessionQuery, setSessionQuery] = useState("");
   const [showDown, setShowDown] = useState(false);
   const [leftCollapsed, setLeftCollapsed] = useState<boolean>(() => localStorage.getItem("cdse:leftCollapsed") === "1");
   useEffect(() => { localStorage.setItem("cdse:leftCollapsed", leftCollapsed ? "1" : "0"); }, [leftCollapsed]);
@@ -227,8 +230,27 @@ export function App() {
   };
 
   const deleteSession = (id: string) => {
+    const idx = sessions.findIndex((s) => s.id === id);
+    if (idx < 0) return;
+    const removed = sessions[idx];
+    const wasActive = activeId === id;
     setSessions((prev) => prev.filter((s) => s.id !== id));
-    if (activeId === id) setActiveId(null);
+    if (wasActive) setActiveId(null);
+    // 误删可撤销：toast 动作条恢复到原位置（10 秒内有效）
+    toast("已删除会话", {
+      action: {
+        label: "撤销",
+        onClick: () => {
+          setSessions((prev) => {
+            if (prev.some((s) => s.id === removed.id)) return prev;
+            const next = [...prev];
+            next.splice(Math.min(idx, next.length), 0, removed);
+            return next;
+          });
+          if (wasActive) setActiveId(removed.id);
+        },
+      },
+    });
   };
 
   const ask = async (q?: string) => {
@@ -236,6 +258,7 @@ export function App() {
     if (!text || busy) return;
     setBusy(true);
     setPending({ text });
+    setPendingTools([]);
     setQuestion("");
     let sid = activeId;
     if (!sid) {
@@ -247,7 +270,20 @@ export function App() {
       setSessions((prev) => prev.map((s) => (s.id === sid && s.turns.length === 0 ? { ...s, title: text.slice(0, 22) } : s)));
     }
     try {
-      const res = await api.chat(text, plugin || undefined, model || undefined, sid);
+      // 流式优先：工具行实时上屏；流在收到任何事件前失败才回退普通请求（已产生事件则不重复花积分）
+      let sawEvent = false;
+      const res = await api.chatStream(text, plugin || undefined, model || undefined, sid, (ev) => {
+        sawEvent = true;
+        if (ev.type === "tool_call_start") {
+          setPendingTools((prev) => [...prev, { callId: ev.callId || ev.name, name: ev.name, args: ev.args, ok: null }]);
+        } else if (ev.type === "tool_call_end") {
+          setPendingTools((prev) => prev.map((t) => (t.callId === ev.callId
+            ? { ...t, ok: ev.ok, summary: ev.summary, durationMs: ev.durationMs } : t)));
+        }
+      }).catch(async (e) => {
+        if (sawEvent) throw e;
+        return api.chat(text, plugin || undefined, model || undefined, sid);
+      });
       const tools: ToolRun[] = (res.tool_results || []).map((t: any, i: number) => {
         const evStart = (res.events || []).find((e: any) => e.type === "tool_call_start" && e.name === t.tool);
         const evEnd = (res.events || []).filter((e: any) => e.type === "tool_call_end")[i] || {};
@@ -276,6 +312,7 @@ export function App() {
     } finally {
       setBusy(false);
       setPending(null);
+      setPendingTools([]);
     }
   };
 
@@ -319,7 +356,12 @@ export function App() {
   };
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const visibleSessions = sessions.filter((s) => s.title || s.turns.length > 0 || s.id === activeId);
+  const visibleSessions = sessions.filter((s) => {
+    if (!(s.title || s.turns.length > 0 || s.id === activeId)) return false;
+    const q = sessionQuery.trim();
+    if (!q) return true;
+    return (s.title || "").includes(q) || s.turns.some((t) => t.question.includes(q));
+  });
 
   const statusReady = status && !status.error;
 
@@ -434,10 +476,19 @@ export function App() {
               <MessageSquarePlus size={14} /> 新建对话
             </Button>
           </div>
+          <div className="px-3 pb-2">
+            <div className="relative">
+              <Search size={12} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-[var(--color-ink-3)]" />
+              <Input value={sessionQuery} onChange={(e) => setSessionQuery(e.target.value)}
+                placeholder="搜索会话" aria-label="搜索会话" className="py-1.5 pl-8" />
+            </div>
+          </div>
           <div className="px-4 pb-1 text-[10.5px] font-medium tracking-[0.06em] text-[var(--color-ink-3)]">会话</div>
           <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-2">
             {visibleSessions.length === 0 && (
-              <div className="px-2.5 py-3 text-[12px] leading-relaxed text-[var(--color-ink-3)]">还没有对话</div>
+              <div className="px-2.5 py-3 text-[12px] leading-relaxed text-[var(--color-ink-3)]">
+                {sessionQuery.trim() ? "没有匹配的会话" : "还没有对话"}
+              </div>
             )}
             {visibleSessions.map((s) => (
               <div key={s.id}
@@ -462,7 +513,7 @@ export function App() {
             ) : (
               <div className="mx-auto max-w-[760px] space-y-7 pb-4">
                 {(active?.turns || []).map((t) => <TurnView key={t.id} turn={t} onPick={(v) => ask(v)} onOpenPanel={openPanel} onSelect={(tt) => setLastTurn(tt)} />)}
-                {pending && <PendingTurn text={pending.text} />}
+                {pending && <PendingTurn text={pending.text} tools={pendingTools} />}
               </div>
             )}
           </div>

@@ -22,6 +22,41 @@ export const api = {
         chat: (question: string, plugin?: string, model?: string, sessionId?: string) =>
           request("/api/chat", { method: "POST", headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ question, plugin, model, session_id: sessionId }) }),
+        /** 流式对话（SSE）：onEvent 逐帧回调工具事件，resolve 为与 /api/chat 相同的完整响应。 */
+        chatStream: async (question: string, plugin: string | undefined, model: string | undefined,
+          sessionId: string | undefined, onEvent: (ev: any) => void): Promise<Json> => {
+          const r = await fetch("/api/chat/stream", {
+            method: "POST", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ question, plugin, model, session_id: sessionId }),
+          });
+          if (!r.ok || !r.body) {
+            const text = await r.text().catch(() => "");
+            throw new Error(text ? `流式请求失败 (${r.status}): ${text.slice(0, 200)}` : `流式请求失败 (${r.status})`);
+          }
+          const reader = r.body.getReader();
+          const decoder = new TextDecoder();
+          let buf = "";
+          let result: Json | null = null;
+          for (;;) {
+            const { done, value } = await reader.read();
+            if (done) break;
+            buf += decoder.decode(value, { stream: true });
+            let idx: number;
+            while ((idx = buf.indexOf("\n\n")) >= 0) {
+              const frame = buf.slice(0, idx);
+              buf = buf.slice(idx + 2);
+              for (const line of frame.split("\n")) {
+                if (!line.startsWith("data:")) continue;
+                const ev = JSON.parse(line.slice(5).trim());
+                if (ev.type === "done") result = ev.result;
+                else if (ev.type === "__error") throw new Error(ev.error || "流式请求失败");
+                else onEvent(ev);
+              }
+            }
+          }
+          if (!result) throw new Error("流式响应中断：未收到最终结果");
+          return result;
+        },
         resetSession: (sessionId: string) =>
           request("/api/session/reset", { method: "POST", headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ session_id: sessionId }) }),

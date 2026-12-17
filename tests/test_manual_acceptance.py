@@ -127,6 +127,45 @@ class TestManualFailSafes(unittest.TestCase):
         self.assertFalse(r.get("ok"))
 
 
+class TestDetectGoldenPairs(unittest.TestCase):
+    """任务触发回归对：该触发的触发、不该触发的必须走 LLM（防关键词路由退化）。"""
+
+    def test_positive_triggers(self):
+        from cdse_harness import tasks
+        cases = {
+            "绿光做到 530 nm，FWHM≤28 nm，反推配方": ("target_peak", {"target_peak_nm": 530.0}),
+            "筛选 COC 用配体：成膜保持率优先": ("ligand_screen", {"matrix": "COC"}),
+            "画一张 24 样筛选的帕累托图（过门才进前沿）": ("plot", {"kind": "screen24"}),
+            "画 Brus 曲线": ("plot", {"kind": "brus_curve"}),
+        }
+        for q, (key, slots) in cases.items():
+            got_key, got_slots = tasks.detect(q)
+            self.assertEqual(got_key, key, q)
+            for k, v in slots.items():
+                self.assertEqual(got_slots.get(k), v, f"{q} slot {k}")
+
+    def test_negative_does_not_trigger(self):
+        from cdse_harness import tasks
+        for q in ["介绍一下量子点的基本概念", "你好", "COC 是什么材料", "帮我总结一下这篇论文的结论"]:
+            key, _ = tasks.detect(q)
+            self.assertIsNone(key, q)
+
+    def test_ligand_screen_deliverable_structure(self):
+        """Golden task：配体筛选端到端——实验单须含条件/排序/风险与来源标记。"""
+        from cdse_harness import tasks
+        from cdse_harness.service import HarnessService
+        svc = HarnessService()
+        st = tasks.new_state("ligand_screen")
+        out = tasks.advance(st, "筛选 COC 用配体：成膜保持率优先", svc)
+        self.assertEqual(out.get("status"), "done", out.get("error"))
+        d = out["deliverable"]
+        titles = [s["title"] for s in d["sections"]]
+        self.assertTrue(any("排序" in x for x in titles), titles)
+        self.assertTrue(any("风险" in x for x in titles), titles)
+        src_types = {s.get("type") for s in d.get("sources") or []}
+        self.assertIn("heuristic_screening", src_types)
+
+
 class TestOptionalSlotDoesNotBlock(unittest.TestCase):
     def test_brus_plot_runs_without_asking_peak(self):
         from cdse_harness import tasks

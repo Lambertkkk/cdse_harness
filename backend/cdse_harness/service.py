@@ -631,8 +631,14 @@ class HarnessService:
         return campaign.run(max_iters=int(max_iters), evals_cap=int(evals_cap), mode=mode)
 
     # ---------------- events / run ----------------
-    def _emit(self, events, type_, **kw):
-        events.append({"type": type_, "at": time.time(), **kw})
+    def _emit(self, events, type_, on_event=None, **kw):
+        ev = {"type": type_, "at": time.time(), **kw}
+        events.append(ev)
+        if on_event is not None:
+            try:
+                on_event(ev)
+            except Exception:  # noqa: BLE001  回调失败不影响主流程（如客户端断开）
+                pass
 
     # ---------------- 会话状态（任务式自动化） ----------------
     def _session(self, session_id):
@@ -650,46 +656,46 @@ class HarnessService:
             self._sessions.pop(sid, None)
         return {"ok": True, "reset": sid}
 
-    def _advance_task(self, st, question, session_id):
+    def _advance_task(self, st, question, session_id, on_event=None):
         """推进任务：要么追问，要么返回成品。"""
         events = []
         t0 = time.time()
-        self._emit(events, "turn_start", prompt=question)
+        self._emit(events, "turn_start", on_event=on_event, prompt=question)
         ts = st["task_state"]
-        self._emit(events, "task_step", task=ts["task"],
+        self._emit(events, "task_step", on_event=on_event, task=ts["task"],
                    name=tasks.TASKS[ts["task"]]["name"], stage="detect")
         out = tasks.advance(ts, question, self)
         st["updated_at"] = time.time()
 
         if out["status"] == "need_info":
-            self._emit(events, "task_step", task=ts["task"], stage="need_info",
+            self._emit(events, "task_step", on_event=on_event, task=ts["task"], stage="need_info",
                        missing=out.get("missing"))
-            self._emit(events, "turn_end", reason="completed", mode="task")
+            self._emit(events, "turn_end", on_event=on_event, reason="completed", mode="task")
             return {"mode": "task", "answer": "", "task": out, "events": events,
                     "session_id": session_id,
                     "elapsed_ms": int((time.time() - t0) * 1000)}
 
         if out["status"] == "done":
-            self._emit(events, "task_step", task=ts["task"], stage="done")
+            self._emit(events, "task_step", on_event=on_event, task=ts["task"], stage="done")
             st["task_state"] = None      # 任务完成即清空，下一句重新识别
             st["last_done_at"] = time.time()
-            self._emit(events, "turn_end", reason="completed", mode="task")
+            self._emit(events, "turn_end", on_event=on_event, reason="completed", mode="task")
             return {"mode": "task", "answer": "", "task": out, "events": events,
                     "session_id": session_id,
                     "elapsed_ms": int((time.time() - t0) * 1000)}
 
         # error：保留状态让用户重试
-        self._emit(events, "error", message=out.get("error") or "任务失败")
-        self._emit(events, "turn_end", reason="error", mode="task")
+        self._emit(events, "error", on_event=on_event, message=out.get("error") or "任务失败")
+        self._emit(events, "turn_end", on_event=on_event, reason="error", mode="task")
         return {"mode": "task", "answer": "", "task": out, "events": events,
                 "session_id": session_id,
                 "elapsed_ms": int((time.time() - t0) * 1000)}
 
-    def run(self, question, mode="llm", llm_cfg=None):
+    def run(self, question, mode="llm", llm_cfg=None, on_event=None):
         """对话入口：总是走 LLM（Trae/插件/环境变量）；未配置模型时明确报错，不回落离线路由。"""
-        return self.run_session(question, session_id=None, mode=mode, llm_cfg=llm_cfg)
+        return self.run_session(question, session_id=None, mode=mode, llm_cfg=llm_cfg, on_event=on_event)
 
-    def run_session(self, question, session_id=None, mode="llm", llm_cfg=None):
+    def run_session(self, question, session_id=None, mode="llm", llm_cfg=None, on_event=None):
         """带会话状态的任务式入口。
 
         流程：
@@ -706,12 +712,12 @@ class HarnessService:
         st = self._session(session_id)
         # 1) 继续已有任务
         if st.get("task_state") and st["task_state"].get("status") == "active":
-            return self._advance_task(st, q, session_id)
+            return self._advance_task(st, q, session_id, on_event=on_event)
         # 2) 识别新任务
         task_key, _ = tasks.detect(q)
         if task_key:
             st["task_state"] = tasks.new_state(task_key)
-            return self._advance_task(st, q, session_id)
+            return self._advance_task(st, q, session_id, on_event=on_event)
         # 3) 单独的「默认/跳过/不限」这类应答词，没有进行中任务时不该去问模型
         if tasks._is_accept(q):
             return {"mode": "task", "answer": "", "session_id": session_id,
@@ -720,28 +726,28 @@ class HarnessService:
                              "question": "当前没有进行中的任务。直接说你要做什么即可，例如：做到 530 nm / 筛选 COC 配体 / 拟合这个光谱。"},
                     "events": [], "elapsed_ms": 0}
         # 4) 自由问答
-        return self._run_llm_entry(question, mode=mode, llm_cfg=llm_cfg)
+        return self._run_llm_entry(question, mode=mode, llm_cfg=llm_cfg, on_event=on_event)
 
-    def _run_llm_entry(self, question, mode="llm", llm_cfg=None):
+    def _run_llm_entry(self, question, mode="llm", llm_cfg=None, on_event=None):
         events = []
         t0 = time.time()
         q = str(question or "").strip()
         if not q:
             return {"answer": "", "events": [], "error": "empty question", "mode": "llm"}
-        self._emit(events, "turn_start", prompt=q)
+        self._emit(events, "turn_start", on_event=on_event, prompt=q)
         cfg = llm_cfg or providers.resolve_llm_config()
         if not cfg:
             msg = "未检测到可用的 LLM 配置：请确认 Trae 插件（qdagent-trae-bridge）已启用，或在 .harness/plugins 配置 provider。"
-            self._emit(events, "error", message=msg)
-            self._emit(events, "turn_end", reason="error", mode="llm")
+            self._emit(events, "error", on_event=on_event, message=msg)
+            self._emit(events, "turn_end", on_event=on_event, reason="error", mode="llm")
             return {"answer": "", "tool_results": [], "events": events, "mode": "llm",
                     "error": msg, "elapsed_ms": int((time.time() - t0) * 1000)}
         try:
-            return self._run_llm(q, cfg, events, t0)
+            return self._run_llm(q, cfg, events, t0, on_event=on_event)
         except Exception as exc:  # noqa: BLE001
             msg = f"LLM 调用失败: {type(exc).__name__}: {exc}"
-            self._emit(events, "error", message=msg)
-            self._emit(events, "turn_end", reason="error", mode="llm")
+            self._emit(events, "error", on_event=on_event, message=msg)
+            self._emit(events, "turn_end", on_event=on_event, reason="error", mode="llm")
             return {"answer": "", "tool_results": [], "events": events, "mode": "llm",
                     "error": msg, "elapsed_ms": int((time.time() - t0) * 1000)}
 
@@ -1169,7 +1175,7 @@ class HarnessService:
                   "note": (bm.get("note") or "") + "；另含本地论文全文（local_paper，带页码，须回原文核对）命中"}
         return bm
 
-    def _run_llm(self, q, cfg, events, t0, max_steps=10):
+    def _run_llm(self, q, cfg, events, t0, max_steps=10, on_event=None):
         # RAG：自动从材料学知识库检索 top-k 片段注入系统上下文（附来源/DOI，不改变工具的数值规则）
         kb_hits = []
         try:
@@ -1187,7 +1193,7 @@ class HarnessService:
         messages = [{"role": "system", "content": system},
                     {"role": "user", "content": q}]
         if kb_hits:
-            self._emit(events, "rag_context", hits=kb_hits)
+            self._emit(events, "rag_context", on_event=on_event, hits=kb_hits)
         tools = self.agent.registry.spec()
         tool_results = []
         for _ in range(max_steps):
@@ -1196,10 +1202,10 @@ class HarnessService:
             messages.append(msg)
             calls = msg.get("tool_calls") or []
             if msg.get("content"):
-                self._emit(events, "message_delta", channel="text", delta=msg["content"])
+                self._emit(events, "message_delta", on_event=on_event, channel="text", delta=msg["content"])
             if not calls:
                 answer = msg.get("content") or ""
-                self._emit(events, "turn_end", reason="completed", mode="llm")
+                self._emit(events, "turn_end", on_event=on_event, reason="completed", mode="llm")
                 return {"answer": answer, "tool_results": tool_results, "events": events,
                         "mode": "llm", "model": cfg["model"], "provider": cfg.get("provider"),
                         "kb_hits": kb_hits,
@@ -1211,18 +1217,18 @@ class HarnessService:
                 except json.JSONDecodeError:
                     args = {}
                 call_id = c.get("id") or uuid.uuid4().hex[:8]
-                self._emit(events, "tool_call_start", callId=call_id, name=fn,
+                self._emit(events, "tool_call_start", on_event=on_event, callId=call_id, name=fn,
                            args=json.dumps(args, ensure_ascii=False))
                 ts = time.time()
                 result = self.agent.registry.call(fn, args)
-                self._emit(events, "tool_call_end", callId=call_id, ok=bool(result.get("ok", True)),
+                self._emit(events, "tool_call_end", on_event=on_event, callId=call_id, ok=bool(result.get("ok", True)),
                            summary=_short_summary(fn, result), durationMs=int((time.time() - ts) * 1000))
                 tool_results.append({"tool": fn, "arguments": args, "result": result, "id": call_id})
                 messages.append({"role": "tool", "tool_call_id": call_id,
                                  "content": json.dumps(result, ensure_ascii=False, default=str)[:12000]})
         answer = "达到最大工具调用步数，已返回当前工具结果。请缩小问题范围。"
-        self._emit(events, "message_delta", channel="text", delta=answer)
-        self._emit(events, "turn_end", reason="completed", mode="llm")
+        self._emit(events, "message_delta", on_event=on_event, channel="text", delta=answer)
+        self._emit(events, "turn_end", on_event=on_event, reason="completed", mode="llm")
         return {"answer": answer, "tool_results": tool_results, "events": events,
                 "mode": "llm", "model": cfg["model"], "provider": cfg.get("provider"),
                 "elapsed_ms": int((time.time() - t0) * 1000)}
