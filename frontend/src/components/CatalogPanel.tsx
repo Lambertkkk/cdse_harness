@@ -83,9 +83,18 @@ export function CatalogPanel({ showToast }: { showToast: (m: string) => void }) 
             <Input value={importDir} onChange={(e) => setImportDir(e.target.value)}
               placeholder="真实数据目录（含 samples.csv/design24.csv）"
               aria-label="真实实验数据目录" className="w-[210px] py-1 text-[11px]" />
-            <Button variant="secondary" size="sm" onClick={() => {
+            <Button variant="secondary" size="sm" onClick={async () => {
               if (!importDir.trim()) { showToast("请先填写真实实验数据目录路径（不再默认导入教学示例）"); return; }
-              void run("import", () => api.catalogImport(importDir.trim()), "真实数据已导入");
+              setBusy("import");
+              try {
+                const r = await api.catalogImport(importDir.trim());
+                const imp = r.imported || {};
+                const total = (imp.samples || 0) + (imp.films || 0) + (imp.observations || 0);
+                showToast(total === 0
+                  ? "未导入任何行：请确认目录下有 samples.csv / design24.csv 且列名与模板一致（examples/qd_lab 仅作列名参照）"
+                  : `已导入：样品 ${imp.samples || 0} · 薄膜 ${imp.films || 0} · 观测 ${imp.observations || 0}`);
+                load();
+              } catch (e: any) { showToast(String(e?.message || e)); } finally { setBusy(null); }
             }} disabled={!!busy}>
               {busy === "import" ? <RefreshCw size={11} className="animate-spin" /> : <Upload size={11} />}
               导入数据目录

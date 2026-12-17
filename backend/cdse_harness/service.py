@@ -1251,7 +1251,18 @@ class HarnessService:
             pk = []
         if pk:
             seen = {r.get("id") for r in bm.get("results", [])}
-            merged = list(bm.get("results", [])) + [r for r in pk if r.get("id") not in seen]
+            # 同一篇论文最多保留 2 个切片，避免一本书占满检索结果（专家查综述时更需要覆盖面）
+            per_paper: dict[str, int] = {}
+            extra = []
+            for r in pk:
+                if r.get("id") in seen:
+                    continue
+                key = str(r.get("doi") or r.get("title") or r.get("id"))
+                if per_paper.get(key, 0) >= 2:
+                    continue
+                per_paper[key] = per_paper.get(key, 0) + 1
+                extra.append(r)
+            merged = list(bm.get("results", [])) + extra
             bm = {**bm, "results": merged[:limit + 4],
                   "note": (bm.get("note") or "") + "；另含本地论文全文（local_paper，带页码，须回原文核对）命中"}
         return bm

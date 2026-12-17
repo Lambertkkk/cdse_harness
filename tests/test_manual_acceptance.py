@@ -245,6 +245,46 @@ class TestReasoningVisibility(unittest.TestCase):
         self.assertIn("reasoning_delta", [e["type"] for e in events])
 
 
+class TestPaperCheckAndKbDedupe(unittest.TestCase):
+    def test_paper_check_task_end_to_end(self):
+        """Golden task：发论文前自检走确定性任务，产物含四个数字/清单/结论三句话。"""
+        from cdse_harness import tasks
+        from cdse_harness.service import HarnessService
+        svc = HarnessService()
+        st = tasks.new_state("paper_check")
+        out = tasks.advance(st, "发论文前自检：我的数据够不够发一篇？", svc)
+        self.assertEqual(out.get("status"), "done", out.get("error"))
+        d = out["deliverable"]
+        titles = [s["title"] for s in d["sections"]]
+        self.assertTrue(any("四个数字" in x for x in titles), titles)
+        self.assertTrue(any("自检清单" in x for x in titles), titles)
+        self.assertTrue(any("结论三句话" in x for x in titles), titles)
+        self.assertTrue(any("不构成投稿" in c for c in d.get("caveats") or []))
+
+    def test_detect_paper_check_not_hijacking_summary(self):
+        from cdse_harness import tasks
+        key, _ = tasks.detect("发论文前自检：我的数据够不够发一篇？")
+        self.assertEqual(key, "paper_check")
+        key2, _ = tasks.detect("帮我总结一下这篇论文的结论")
+        self.assertIsNone(key2)
+
+    def test_kb_search_dedupes_same_paper_chunks(self):
+        """合并检索：同一论文（同 DOI）最多保留 2 个切片，避免一本书占满结果。"""
+        from unittest import mock as _mock
+        from cdse_harness.service import HarnessService
+        from cdse_harness import paper_kb
+        svc = HarnessService()
+
+        def _hit(i):
+            return {"id": f"paper:x:p{i}", "title": "Paper X", "doi": "10.1/x",
+                    "source_type": "local_paper", "snippet": f"片段{i}"}
+
+        with _mock.patch.object(paper_kb, "search", return_value=[_hit(1), _hit(2), _hit(3), _hit(4)]):
+            r = svc._kb_search("某个查询词条", limit=6)  # noqa: SLF001
+        pk = [x for x in r["results"] if x.get("source_type") == "local_paper"]
+        self.assertEqual(len(pk), 2)
+
+
 class TestOptionalSlotDoesNotBlock(unittest.TestCase):
     def test_brus_plot_runs_without_asking_peak(self):
         from cdse_harness import tasks

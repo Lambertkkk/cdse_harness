@@ -158,6 +158,17 @@ TASKS = {
                   extract=[r"(\d{1,2})\s*(?:个|条|组|批)"]),
         ],
     },
+    "paper_check": {
+        "name": "发论文前自检",
+        "summary": "投稿前自检：四个数字（同批配对现状）、本地文献/全文库规模、相关工作撞车线索、自检清单与结论三句话；只核对本地数据状态，不做投稿可行性判断。",
+        "keywords": ["发论文", "投稿", "审稿", "自检", "够不够发", "准备发表", "发一篇"],
+        "strong": [("发论文", 4), ("投稿", 3), ("论文自检", 4), ("审稿", 3), ("够不够发", 3)],
+        "examples": ["发论文前自检：我的数据够不够发一篇？", "投稿前看看还缺什么"],
+        "slots": [
+            _slot("topic", "主题", "text", default="",
+                  question="自检主题是什么？", hint="留空按默认的 CdSe/COC 体系自检"),
+        ],
+    },
     "literature": {
         "name": "文献配方抽取",
         "summary": "从 PDF 抽合成条件与性能字段，带原文定位；抽不到就留空，不猜。",
@@ -172,7 +183,7 @@ TASKS = {
     },
 }
 
-_TASK_PRIORITY = ["plot", "target_peak", "ligand_screen", "spectrum", "model_next", "literature"]
+_TASK_PRIORITY = ["plot", "target_peak", "ligand_screen", "spectrum", "model_next", "literature", "paper_check"]
 
 
 def catalog():
@@ -330,6 +341,8 @@ def extract_slots(task_key, question):
             m = re.search(r"(\d{3}(?:\.\d+)?)\s*(?:nm|纳米)", question, re.I)
             if m:
                 out["peak_nm"] = float(m.group(1))
+    if task_key == "paper_check":
+        out["topic"] = str(question or "").strip()
     if task_key == "model_next":
         # 目标列：优先「预测 X」「目标列 X」，其次句中出现的已知性能列名
         m = re.search(r"(?:预测|目标列|target)\s*(?:是|为|:|：)?\s*([A-Za-z_][A-Za-z0-9_]{1,24})", question)
@@ -480,7 +493,7 @@ def advance(state, question, svc):
     # 6) 齐了 → 跑流水线
     runner = {"target_peak": _run_target_peak, "ligand_screen": _run_ligand_screen,
               "spectrum": _run_spectrum, "model_next": _run_model_next,
-              "literature": _run_literature, "plot": _run_plot}[task_key]
+              "literature": _run_literature, "plot": _run_plot, "paper_check": _run_paper_check}[task_key]
     try:
         deliverable = runner(state["slots"], svc)
         if skipped_optional:
@@ -893,6 +906,11 @@ def _run_plot(slots, svc):
                                    [[x["sample"], str(x["solution_PLQY_pct"]),
                                      str(x["film_PLQY_pct"]), str(x["retention_pct"])] for x in r["rows"]]))
     caveats = list(r.get("warnings") or [])
+    _passed = sorted([x for x in (r.get("summary") or []) if x.get("status") == "pass" and x.get("R_mean") is not None],
+                     key=lambda x: -x["R_mean"])
+    if len(_passed) >= 2 and _passed[1].get("p_vs_top") is not None and _passed[1]["p_vs_top"] >= 0.05:
+        caveats.append(f"首选与次选（{_passed[1]['group']}）保持率差异不显著（Welch p={_passed[1]['p_vs_top']}，"
+                       "组内重复较少）——排序仅供排查顺序，结论需独立批次复验。")
     flagged = [x["group"] for x in (r.get("summary") or []) if x.get("review_flags")]
     if flagged:
         caveats.append(f"组 {', '.join(flagged)} 出现保持率 >100%：先复核原液 PLQY 的吸收与积分球几何，"
@@ -999,6 +1017,106 @@ _FIELD_KEY_BY_EV = {
 
 
 # ---------------- 流水线：建模 + 下一批实验 ----------------
+
+def _run_paper_check(slots, svc):
+    """发论文前自检：只汇总本地真实状态（样品库/文献库/图库/全文库），不做投稿可行性判断。"""
+    from . import catalog as _cat
+    from . import litlib as _lit
+    from . import paper_kb as _pk
+    from . import plots as _plots
+    topic = (slots.get("topic") or "").strip()
+    four = _cat.four_numbers()
+    cov = {}
+    try:
+        cov = _lit.coverage_report() or {}
+    except Exception:  # noqa: BLE001
+        cov = {}
+    pk = {}
+    try:
+        pk = _pk.stats_count() or {}
+    except Exception:  # noqa: BLE001
+        pk = {}
+    n_plots = 0
+    try:
+        n_plots = _plots.list_plot_artifacts(limit=1).get("n") or 0
+    except Exception:  # noqa: BLE001
+        n_plots = 0
+    films = []
+    try:
+        fd = _cat.films() or {}
+        films = fd.get("films") or fd.get("rows") or []
+    except Exception:  # noqa: BLE001
+        films = []
+    reps: dict[str, int] = {}
+    for f in films:
+        g = str(f.get("group") or f.get("group_name") or "")
+        if g:
+            reps[g] = reps.get(g, 0) + 1
+    min_rep = min(reps.values()) if reps else 0
+
+    sections = [
+        _sec_kv("四个数字（样品库现状）", [
+            ["独立论文", str(four.get("n_papers") or 0)],
+            ["独立批次", str(four.get("n_batches") or 0)],
+            ["同批成膜配对", str(four.get("n_film_pairs") or 0)],
+            ["光学+尺寸薄膜", str(four.get("n_films_with_optics_and_dimension") or 0)],
+        ]),
+    ]
+    missing = four.get("missing") or {}
+    miss_txt = "；".join(f"{k}:{v}" for k, v in missing.items() if v)
+    if miss_txt:
+        sections.append(_sec_text("尚缺的数据", miss_txt + "。缺失就如实列为待补，不按零分或达标处理（手册 §04）。"))
+    sections.append(_sec_kv("文献与产物规模", [
+        ["题录（catalog.papers）", str(cov.get("n") or four.get("n_papers") or 0)],
+        ["其中有 DOI", str(cov.get("n_with_doi") or 0)],
+        ["本地论文全文（paper_kb）", f"{pk.get('n_papers') or 0} 篇 / {pk.get('n_chunks') or 0} 切片"],
+        ["已生成科研图", f"{n_plots} 张（data/plots，可复算）"],
+    ]))
+
+    # 相关工作撞车线索：走真实 kb_search（合并检索），只给线索不下新颖性结论
+    query = topic or "CdSe quantum dot film ligand PLQY retention"
+    try:
+        hits = svc._kb_search(query, limit=6).get("results", [])
+    except Exception:  # noqa: BLE001
+        hits = []
+    if hits:
+        sections.append(_sec_list("相关工作线索（须回原文核对）", [
+            f"{h.get('title') or '（无题名）'}" + (f"（{h.get('source_type')}，DOI {h.get('doi')}）" if h.get("doi") else f"（{h.get('source_type')}）")
+            for h in hits[:5]]))
+    else:
+        sections.append(_sec_text("相关工作线索", "知识库暂无命中——这不等于没有相关工作（本地库覆盖范围有限），投稿前仍需按体系/配体/基体在正式数据库复核新颖性。"))
+
+    pairs = four.get("n_film_pairs") or 0
+    checklist = [
+        f"1) 同批成膜配对：{'已满足（%d 组）' % pairs if pairs else '未满足（当前 0 组）'}——建议至少按 24 片设计（6 组×3 重复）补齐同批配对，溶液与膜分开报。",
+        f"2) 组内重复：当前最小重复 {min_rep}（目标 ≥3 次独立制膜；同片多次采集不算重复）。"
+        if reps else "2) 组内重复：尚无薄膜数据，无法评估（目标每组 ≥3 次独立制膜）。",
+        "3) 表征完整性（本系统无法自动核实，需人工确认）：TEM 粒径须带比例尺、XRD 晶相、PL 寿命/FTIR/XPS 视机理主张而定；无标尺图不能报 nm。",
+        "4) 统计：保持率先逐片求比再平均；组间差异看 Welch p（筛选图已标注），n=3 时不显著属常态，不要夸大名次差。",
+        f"5) 图表可复算：{'已有 %d 张图存 data/plots（PNG/SVG/CSV/图注齐套）' % n_plots if n_plots else '尚无图——先用真实数据跑一张筛选图（图需含误差定义与样本量）'}。",
+        "6) 机理讨论：成膜红移/掉效率须并列竞争解释与对照实验（厚度梯度、浓度梯度、空白膜），单一归因易被审稿人推翻。",
+    ]
+    sections.append(_sec_list("论文前自检清单", checklist))
+
+    if pairs:
+        concl = (f"结论三句话（草稿，须按实测改写）：① 当前有 {pairs} 组同批成膜配对数据，可支撑'同批成膜前后'口径的讨论；"
+                 "② 最大风险是表征与统计完整性（见清单 3–4 项），不是候选本身；"
+                 "③ 下一条最有区分度的证据是换第二批独立量子点复验首选候选。")
+    else:
+        concl = ("结论三句话（草稿）：① 当前尚无同批成膜配对数据，论文的成膜结论还不能立论；"
+                 "② 最大风险是把溶液指标当成膜指标、或拿不同批次拼接保持率；"
+                 "③ 下一条证据：先导入/补做同批配对样品（24 片设计），再谈候选排序。")
+    sections.append(_sec_text("结论三句话（草稿）", concl))
+    sections.append(_sec_list("风险", [
+        "本自检只核对本地库状态：题录≠已精读，全文切片命中≠结论成立，正式引用须回原文页码核对。",
+        "投稿可行性、期刊定位与创新性判断必须由专家结合全文与正式数据库完成，本工具不给出「能/不能发」的结论。",
+    ], tone="warn"))
+    return _sheet("发论文前自检", "paper_check", slots, sections,
+                  sources=[{"type": "catalog_stats", "detail": "四个数字（catalog）"},
+                           {"type": "local_library_stats", "detail": "题录覆盖（litlib）"},
+                           {"type": "literature_evidence", "detail": "知识库检索线索"}],
+                  caveats=["自检结果基于本地数据状态，不构成投稿可行性判断。"])
+
 
 def _run_model_next(slots, svc):
     path = slots["path"]

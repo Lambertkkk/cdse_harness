@@ -337,10 +337,25 @@ def summarize_screen(rows):
             "nm_min": min(nm) if nm else None, "nm_max": max(nm) if nm else None,
             "width_max": max(wd) if wd else None,
             "q1_min": min(q1s) if q1s else None,
-            "gate_pass": gate, "review_flags": review_flags,
+            "gate_pass": gate, "review_flags": review_flags, "p_vs_top": None,
             "status": "blank" if blank else ("pass" if gate else "fail"),
             "kind": "synthetic" if all(str(r.get("kind") or "") == "synthetic" for r in grp) else "mixed",
         })
+    # 与首选候选的保持率差异显著性（Welch t，基于组均值/标准差/重复数）：n=3 时多半不显著，照实标注
+    good_all = [x for x in out if x["status"] == "pass" and x["R_mean"] is not None]
+    if len(good_all) >= 2:
+        top = max(good_all, key=lambda x: x["R_mean"])
+        for x in out:
+            if x is top or x["R_mean"] is None or x.get("R_sd") is None or top.get("R_sd") is None:
+                x["p_vs_top"] = None
+                continue
+            try:
+                from scipy import stats as _st
+                _, p = _st.ttest_ind_from_stats(top["R_mean"], top["R_sd"], top["n"],
+                                                x["R_mean"], x["R_sd"], x["n"], equal_var=False)
+                x["p_vs_top"] = round(float(p), 4)
+            except Exception:  # noqa: BLE001
+                x["p_vs_top"] = None
     # Pareto：只对通过门槛的组，目标是最大化 R、最小化 D
     good = [x for x in out if x["status"] == "pass"]
     for x in good:

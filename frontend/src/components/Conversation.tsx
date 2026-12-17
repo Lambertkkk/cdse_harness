@@ -7,6 +7,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from ".
 import { InlineArtifacts } from "./ResultCards";
 import { ZoomableImage, plotAssetUrl } from "./ImageZoom";
 import { buildTimeline, hasTrace } from "../lib/trace";
+import { deliverableToMarkdown, downloadMarkdown } from "../lib/exportMd";
 import { ThinkingOrb } from "./cilo/thinking-orb/thinking-orb";
 import { Beam } from "./cilo/beam/beam";
 
@@ -14,7 +15,7 @@ import { Beam } from "./cilo/beam/beam";
 const EXAMPLE_GROUPS: { label: string; items: string[] }[] = [
   { label: "定目标", items: ["绿光做到 530 nm，FWHM≤28 nm，反推配方", "按膜 PLQY≥92% 筛组合（保持率与绝对值分开看）"] },
   { label: "选配体", items: ["筛选 COC 用配体：成膜保持率优先", "油酸、油胺、TOPO 在 COC 里谁更合适？为什么"] },
-  { label: "验证", items: ["画一张 24 样筛选的帕累托图（过门才进前沿）", "看样品库四个数字：同批成膜前后配对了几批"] },
+  { label: "验证", items: ["画一张 24 样筛选的帕累托图（过门才进前沿）", "发论文前自检：我的数据够不够发一篇？"] },
   { label: "查资料", items: ["查本地论文 CdSe/ZnS 核壳的 PLQY 记录，带页码和 DOI", "成膜后红移又掉 PLQY：列竞争解释与对照实验"] },
 ];
 
@@ -496,6 +497,15 @@ function TaskCard({ t, onPick, onOpenPanel }: { t: TaskResult; onPick?: (v: stri
       <div className="mb-3.5 flex items-baseline gap-2">
         <span className="shrink-0 text-[11px] font-medium text-[var(--color-ink-3)]">{t.task_name}</span>
         <h3 className="m-0 text-[15.5px] font-semibold text-[var(--color-ink)]">{d.title}</h3>
+        <span className="ml-auto flex shrink-0 gap-1.5">
+          <Button variant="ghost" size="xs" onClick={() => navigator.clipboard?.writeText(deliverableToMarkdown(d, t.task_name)).catch(() => {})}>
+            复制实验单
+          </Button>
+          <Button variant="secondary" size="xs"
+            onClick={() => downloadMarkdown(`${d.title || "实验单"}.md`, deliverableToMarkdown(d, t.task_name))}>
+            导出 .md
+          </Button>
+        </span>
       </div>
       <DeliverableCard d={d} onOpenPanel={onOpenPanel} />
     </div>
