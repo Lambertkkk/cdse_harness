@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Atom, BookOpen, Beaker, FlaskConical, FolderOpen, Gauge, Hexagon, Layers, Library,
   MessageSquarePlus, Plug, Search, Settings2, Sparkles, Thermometer, Upload, X, ChevronDown,
@@ -30,31 +30,12 @@ import { PANEL_MIN_WIDTH, RIGHT_W_DEFAULT, RIGHT_W_MIN, clampRightWidth, rightWi
 import type { PanelId, Session, ToolRun, Turn } from "./lib/types";
 import { Row } from "./components/shared";
 
-/** 右栏页签分组：研究（证据链）/ 工具 / 资料 / 系统，避免 13 个平级页签横滚找不到。 */
-const PANEL_GROUPS: { label: string; tabs: [PanelId, string][] }[] = [
-  { label: "研究", tabs: [["results", "结果"], ["evidence", "证据"], ["plots", "图表"], ["catalog", "样品"], ["notebook", "批次"]] },
-  { label: "工具", tabs: [["models", "模型"], ["data", "数据"], ["structure", "结构"], ["spectra", "光谱"], ["analysis", "分析"]] },
-  { label: "资料", tabs: [["kb", "知识库"], ["literature", "文献"]] },
-  { label: "系统", tabs: [["plugins", "插件"]] },
+/** 右栏页签（原平铺顺序；仅横向滚动，不换行）。 */
+const PANEL_TABS: [PanelId, string][] = [
+  ["results", "结果"], ["evidence", "证据"], ["plots", "图表"], ["catalog", "样品"],
+  ["analysis", "分析"], ["kb", "知识库"], ["models", "模型"], ["data", "数据"],
+  ["structure", "结构"], ["spectra", "光谱"], ["literature", "文献"], ["notebook", "批次"], ["plugins", "插件"],
 ];
-const PANEL_LABEL = Object.fromEntries(PANEL_GROUPS.flatMap((g) => g.tabs.map(([id, label]) => [id, label]))) as Record<PanelId, string>;
-
-function sameDay(a: Date, b: Date) { return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate(); }
-function fmtWhen(at: number): string {
-  if (!at) return "";
-  const d = new Date(at), now = new Date();
-  if (sameDay(d, now)) return d.toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit", hour12: false });
-  const y = new Date(now); y.setDate(now.getDate() - 1);
-  if (sameDay(d, y)) return "昨天";
-  return `${d.getMonth() + 1}/${d.getDate()}`;
-}
-function sessionGroupLabel(at: number): string {
-  if (!at) return "更早";
-  const d = new Date(at), now = new Date();
-  if (sameDay(d, now)) return "今天";
-  const y = new Date(now); y.setDate(now.getDate() - 1);
-  return sameDay(d, y) ? "昨天" : "更早";
-}
 
 /* ---------------- app ---------------- */
 export function App() {
@@ -136,7 +117,6 @@ export function App() {
   const activeIdRef = useRef<string | null>(activeId);
   useEffect(() => { activeIdRef.current = activeId; }, [activeId]);
 
-  const [sessionQuery, setSessionQuery] = useState("");
   const [showDown, setShowDown] = useState(false);
   const [leftCollapsed, setLeftCollapsed] = useState<boolean>(() => localStorage.getItem("cdse:leftCollapsed") === "1");
   useEffect(() => { localStorage.setItem("cdse:leftCollapsed", leftCollapsed ? "1" : "0"); }, [leftCollapsed]);
@@ -360,15 +340,7 @@ export function App() {
   };
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const visibleSessions = sessions.filter((s) => {
-    if (!(s.title || s.turns.length > 0 || s.id === activeId)) return false;
-    const q = sessionQuery.trim();
-    if (!q) return true;
-    return (s.title || "").includes(q) || s.turns.some((t) => t.question.includes(q));
-  });
-  const sessionGroups = (["今天", "昨天", "更早"] as const)
-    .map((label) => ({ label, items: visibleSessions.filter((s) => sessionGroupLabel(s.at) === label) }))
-    .filter((g) => g.items.length > 0);
+  const visibleSessions = sessions.filter((s) => s.title || s.turns.length > 0 || s.id === activeId);
 
   const statusReady = status && !status.error;
 
@@ -456,7 +428,7 @@ export function App() {
       <div className="flex min-h-0 flex-1">
         {/* left rail：收起时为窄轨（展开按钮 + 新建 + 会话首字），给对话与图腾宽 */}
         {leftCollapsed ? (
-          <div className="flex w-[52px] shrink-0 flex-col items-center gap-1 overflow-y-auto border-r border-[var(--color-line)] py-2">
+          <div className="flex w-[52px] shrink-0 flex-col items-center gap-1 overflow-y-auto border-r border-[var(--color-line)] bg-white py-2">
             <Tip label="展开左侧会话栏">
               <button onClick={() => setLeftCollapsed(false)} aria-label="展开左侧栏"
                 className="grid h-8 w-8 place-items-center rounded-[8px] text-[var(--color-ink-3)] transition-colors hover:bg-[var(--color-rail)] hover:text-[var(--color-ink)]">
@@ -481,41 +453,25 @@ export function App() {
             ))}
           </div>
         ) : (
-        <aside className="flex w-[228px] shrink-0 flex-col border-r border-[var(--color-line)]">
+        <aside className="flex w-[228px] shrink-0 flex-col border-r border-[var(--color-line)] bg-white">
           <div className="p-3">
             <button onClick={newSession}
               className="flex w-full items-center justify-center gap-2 rounded-[10px] bg-[var(--color-ink)] px-3 py-2 text-[12.5px] font-medium text-white transition-opacity hover:opacity-90">
               <MessageSquarePlus size={14} /> 新建对话
             </button>
           </div>
-          <div className="px-3 pb-2">
-            <div className="relative">
-              <Search size={12} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-[var(--color-ink-3)]" />
-              <input value={sessionQuery} onChange={(e) => setSessionQuery(e.target.value)}
-                placeholder="搜索会话标题/提问" aria-label="搜索会话"
-                className="w-full rounded-[8px] bg-[var(--color-rail)] py-1.5 pl-8 pr-2.5 text-[12px] outline-none transition-shadow placeholder:text-[var(--color-ink-3)] focus:bg-white focus:shadow-[0_0_0_2px_var(--color-teal-soft)]" />
-            </div>
-          </div>
           <div className="px-4 pb-1 text-[10.5px] font-medium tracking-[0.06em] text-[var(--color-ink-3)]">会话</div>
           <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-2">
             {visibleSessions.length === 0 && (
-              <div className="px-2.5 py-3 text-[12px] leading-relaxed text-[var(--color-ink-3)]">
-                {sessionQuery.trim() ? "没有匹配的会话" : "还没有对话"}
-              </div>
+              <div className="px-2.5 py-3 text-[12px] leading-relaxed text-[var(--color-ink-3)]">还没有对话</div>
             )}
-            {sessionGroups.map((g) => (
-              <div key={g.label} className="mb-1">
-                <div className="px-2.5 pb-0.5 pt-2 text-[10px] font-medium tracking-[0.06em] text-[var(--color-ink-3)]">{g.label}</div>
-                {g.items.map((s) => (
-                  <div key={s.id}
-                    className={`group mb-0.5 flex cursor-pointer items-center gap-2 rounded-[8px] px-2.5 py-[7px] text-[12.5px] transition-colors ${s.id === activeId ? "bg-white font-medium text-[var(--color-ink)] shadow-[0_1px_2px_rgba(24,24,27,0.05)]" : "text-[var(--color-ink-2)] hover:bg-white/70 hover:text-[var(--color-ink)]"}`}
-                    onClick={() => { setActiveId(s.id); setLastTurn(s.turns[s.turns.length - 1] ?? null); }}>
-                    <span className="min-w-0 flex-1 truncate">{s.title || "新对话"}</span>
-                    <span className="shrink-0 text-[10px] tabular-nums text-[var(--color-ink-3)]">{fmtWhen(s.at)}</span>
-                    <button className="hidden shrink-0 text-[var(--color-ink-3)] hover:text-[var(--color-danger)] group-hover:inline"
-                      onClick={(e) => { e.stopPropagation(); deleteSession(s.id); }} aria-label="删除会话"><X size={12} /></button>
-                  </div>
-                ))}
+            {visibleSessions.map((s) => (
+              <div key={s.id}
+                className={`group mb-0.5 flex cursor-pointer items-center gap-2 rounded-[8px] px-2.5 py-[7px] text-[12.5px] transition-colors ${s.id === activeId ? "bg-[var(--color-teal-soft)] text-[var(--color-ink)]" : "text-[var(--color-ink-2)] hover:bg-[#f4f4f5]"}`}
+                onClick={() => { setActiveId(s.id); setLastTurn(s.turns[s.turns.length - 1] ?? null); }}>
+                <span className="min-w-0 flex-1 truncate">{s.title || "新对话"}</span>
+                <button className="hidden text-[var(--color-ink-3)] hover:text-[var(--color-danger)] group-hover:inline"
+                  onClick={(e) => { e.stopPropagation(); deleteSession(s.id); }} aria-label="删除会话"><X size={12} /></button>
               </div>
             ))}
           </div>
@@ -565,13 +521,13 @@ export function App() {
         )}
 
         {/* center */}
-        <main className="relative flex min-w-0 flex-1 flex-col bg-white shadow-[0_0_24px_rgba(24,24,27,0.03)]">
+        <main className="relative flex min-w-0 flex-1 flex-col bg-white">
           <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto px-6 py-6"
             onScroll={(e) => { const el = e.currentTarget; setShowDown(el.scrollHeight - el.scrollTop - el.clientHeight > 240); }}>
             {(!active || active.turns.length === 0) && !pending ? (
               <Welcome onPick={(q) => ask(q)} disabled={busy} />
             ) : (
-              <div className="mx-auto max-w-[860px] space-y-7 pb-4">
+              <div className="mx-auto max-w-[760px] space-y-7 pb-4">
                 {(active?.turns || []).map((t) => <TurnView key={t.id} turn={t} onPick={(v) => ask(v)} onOpenPanel={openPanel} onSelect={(tt) => setLastTurn(tt)} />)}
                 {pending && <PendingTurn text={pending.text} />}
               </div>
@@ -588,7 +544,7 @@ export function App() {
 
           {/* composer */}
           <div className="shrink-0 px-6 pb-4 pt-1">
-            <div className="mx-auto max-w-[860px]">
+            <div className="mx-auto max-w-[760px]">
               <div className="flex items-end gap-2 rounded-[16px] border border-[var(--color-line-strong)] bg-white p-2 shadow-[0_2px_10px_rgba(24,24,27,0.04)] transition-shadow focus-within:border-[var(--color-teal-line)] focus-within:shadow-[0_2px_14px_rgba(79,70,229,0.08)]">
                 <input ref={fileInputRef} type="file" accept=".pdf,.csv,.txt,.xlsx" className="hidden"
                   onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void ingestFile(f); }} />
@@ -613,7 +569,7 @@ export function App() {
                 </button>
               </div>
               <div className="mt-2 flex items-center justify-between px-1 text-[10.5px] text-[var(--color-ink-3)]">
-                <span>Enter 发送 · Shift+Enter 换行 · 拖入或点回形针附加 PDF/光谱 · 点任意一轮钉到右栏</span>
+                <span>Enter 发送 · Shift+Enter 换行 · 拖入 PDF 入库</span>
                 <span>{model || "未选模型"} · Trae 积分</span>
               </div>
             </div>
@@ -660,27 +616,20 @@ export function App() {
 
         {/* right material panel */}
         {rightCollapsed ? (
-          <div className="flex w-[36px] shrink-0 flex-col items-center border-l border-[var(--color-line)] py-2">
+          <div className="flex w-[36px] shrink-0 flex-col items-center border-l border-[var(--color-line)] bg-white py-2">
             <Tip label="展开右侧材料面板">
               <button onClick={() => setRightCollapsed(false)} aria-label="展开右侧面板"
                 className="grid h-7 w-7 place-items-center rounded-[7px] text-[var(--color-ink-3)] transition-colors hover:bg-[var(--color-rail)] hover:text-[var(--color-ink)]">
                 <PanelRight size={14} />
               </button>
             </Tip>
-            <span className="mt-3 text-[10px] font-medium tracking-[0.24em] text-[var(--color-ink-3)] [writing-mode:vertical-rl]">{PANEL_LABEL[panel]}</span>
           </div>
         ) : (
-        <aside style={{ width: rightW }} className="flex shrink-0 flex-col">
+        <aside style={{ width: rightW }} className="flex shrink-0 flex-col bg-white">
           <Tabs value={panel} onValueChange={(v) => openPanel(v as PanelId)} className="flex min-h-0 flex-1 flex-col">
             <TabsList className="h-12 shrink-0 flex-nowrap items-end overflow-x-auto pt-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" aria-label="材料面板页签">
-              {PANEL_GROUPS.map((g, gi) => (
-                <Fragment key={g.label}>
-                  {gi > 0 && <span className="mx-1.5 mb-2.5 h-4 w-px shrink-0 self-center bg-[var(--color-line)]" aria-hidden="true" />}
-                  <span className="shrink-0 px-1 pb-3 pt-3 text-[9.5px] font-semibold uppercase tracking-[0.08em] text-[var(--color-ink-3)]">{g.label}</span>
-                  {g.tabs.map(([id, label]) => (
-                    <TabsTrigger key={id} value={id}>{label}</TabsTrigger>
-                  ))}
-                </Fragment>
+              {PANEL_TABS.map(([id, label]) => (
+                <TabsTrigger key={id} value={id}>{label}</TabsTrigger>
               ))}
             </TabsList>
             <TabsContent value="results"><ResultsPanel turn={lastTurn} /></TabsContent>

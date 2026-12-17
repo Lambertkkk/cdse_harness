@@ -53,7 +53,7 @@ export function Empty({ icon: Icon, text }: { icon: any; text: string }) {
 
 export function Card({ title, children, right }: { title: string; children: React.ReactNode; right?: React.ReactNode }) {
   return (
-    <section className="overflow-hidden rounded-[var(--radius-card)] border border-[var(--color-line)] bg-white shadow-[0_1px_2px_rgba(24,24,27,0.04)]">
+    <section className="rounded-[var(--radius-card)] border border-[var(--color-line)] bg-[var(--color-canvas)]">
       <div className="flex items-center justify-between gap-2 border-b border-[var(--color-line)] px-3.5 py-2.5">
         <h3 className="m-0 text-[12px] font-semibold text-[var(--color-ink-2)]">{title}</h3>
         {right}
