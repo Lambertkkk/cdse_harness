@@ -1,0 +1,98 @@
+# -*- coding: utf-8 -*-
+"""手册 §15 验收题库（可编码部分）回归测试。
+
+覆盖：高保持率但膜绝对 PLQY 不足 → 不达标；保持率>100% 触发复核标记；
+门槛单一来源 thresholds；归一化光谱结果不含 PLQY；缺滤色片拒做整机色域；
+未知工具被拒；可选任务信息不再追问（直接跑完并标注缺省）。
+"""
+import sys
+import pathlib
+import unittest
+
+REPO = pathlib.Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(REPO / "backend"))
+
+
+def _row(group, q0, q1, nm=530.0, width=25.0, md=-0.08, td=-0.05):
+    return {"group": group, "q0": q0, "q1": q1, "nm": nm, "width": width,
+            "md": md, "td": td, "kind": "synthetic"}
+
+
+class TestManualGate(unittest.TestCase):
+    def test_high_retention_low_film_plqy_fails_gate(self):
+        from cdse_harness import plots
+        rows = ([_row("A1", 96, 90.0)] * 3          # 保持率 93.75% 但膜 PLQY 90 < 92
+                + [_row("A2", 96, 93.0)] * 3)       # 达标
+        summary, front = plots.summarize_screen(rows)
+        by = {x["group"]: x for x in summary}
+        self.assertEqual(by["A1"]["status"], "fail")
+        self.assertFalse(by["A1"]["front"])
+        self.assertEqual(by["A2"]["status"], "pass")
+        self.assertNotIn("A1", front)
+
+    def test_gate_edges_use_shared_thresholds(self):
+        from cdse_harness import plots, thresholds
+        rows = [_row("E1", 96, 93.0, nm=thresholds.GREEN_PEAK_MAX_NM)] * 3
+        summary, _ = plots.summarize_screen(rows)
+        self.assertEqual(summary[0]["status"], "pass")
+        rows = [_row("E1", 96, 93.0, nm=thresholds.GREEN_PEAK_MAX_NM + 1)] * 3
+        summary, _ = plots.summarize_screen(rows)
+        self.assertEqual(summary[0]["status"], "fail")
+
+    def test_retention_over_100_flagged_for_review(self):
+        from cdse_harness import plots
+        rows = [_row("R1", 50, 55.0)] * 3  # 保持率 110%
+        summary, _ = plots.summarize_screen(rows)
+        self.assertIn("retention_over_100", summary[0]["review_flags"])
+
+
+class TestManualFailSafes(unittest.TestCase):
+    def test_spectra_fit_never_outputs_plqy(self):
+        from cdse_harness import spectra
+        r = spectra.analyze_spectrum_file(str(REPO / "examples" / "qd_lab" / "PL.csv"))
+        blob = str(r).lower()
+        self.assertNotIn("plqy", blob)
+        self.assertIn("peak_nm", r["fit"])
+
+    def test_gamut_needs_input_without_filters(self):
+        from cdse_harness import gamut
+        r = gamut.gamut_from_spectra()
+        self.assertEqual(r["status"], "needs_input")
+
+    def test_unknown_tool_rejected(self):
+        from cdse_harness.service import HarnessService
+        svc = HarnessService()
+        r = svc.agent.registry.call("no_such_tool_manual_test", {})
+        self.assertFalse(r.get("ok"))
+
+
+class TestOptionalSlotDoesNotBlock(unittest.TestCase):
+    def test_brus_plot_runs_without_asking_peak(self):
+        from cdse_harness import tasks
+
+        class _Reg:
+            def call(self, name, args):
+                assert name == "plot_data"
+                return {"ok": True, "dir": "data/plots/brus-1", "caption": "Brus 曲线",
+                        "files": {"png": "data/plots/brus-1/brus_curve.png",
+                                  "svg": "data/plots/brus-1/brus_curve.svg",
+                                  "csv": "data/plots/brus-1/brus_curve.csv"},
+                        "warnings": []}
+
+        class _Svc:
+            class agent:
+                registry = _Reg()
+
+        key, slots = tasks.detect("画 Brus 曲线")
+        self.assertEqual(key, "plot")
+        state = tasks.new_state(key)
+        state["slots"].update(slots)
+        out = tasks.advance(state, "画 Brus 曲线", _Svc())
+        # 旧行为：need_info 追问峰位；新行为：直接 done 并标注可选缺省
+        self.assertEqual(out["status"], "done")
+        caveats = out["deliverable"].get("caveats") or []
+        self.assertTrue(any("可选信息未提供" in c for c in caveats), caveats)
+
+
+if __name__ == "__main__":
+    unittest.main()

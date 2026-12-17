@@ -7,32 +7,76 @@ import { ZoomableImage, plotAssetUrl } from "./ImageZoom";
 import { ThinkingOrb } from "./cilo/thinking-orb/thinking-orb";
 import { Beam } from "./cilo/beam/beam";
 
-/** 欢迎页按「用户想干什么」分组，避免八个按钮平铺成一堆看不出差别的选项。 */
-const EXAMPLE_GROUPS: { label: string; items: string[] }[] = [
-  { label: "定目标", items: ["做到 530 nm 的绿光", "预测配方 5 5 10 240 60 的峰位"] },
-  { label: "挑材料", items: ["筛选 COC 用的配体", "油酸对 COC 的相容性怎么样"] },
-  { label: "看数据", items: ["用我的数据建模，预测下一批实验", "从这篇文献抽配方"] },
-  { label: "查资料", items: ["查 CdSe ligand exchange 的文献", "CdSe 和 CsPbBr3 有什么区别"] },
+/**
+ * 欢迎页按手册主线三步组织（§01 验收条件 → §12 制膜设计 → §36 筛选复验）：
+ * 定标准 → 选材料 → 验证复验；每步的问题都对应一条能直接跑的流水线/工具链，
+ * 而不是八个互相看不出差别的泛问题。底部证据行对应 §06「带页码的文献问答」。
+ */
+const WELCOME_STEPS: { step: string; desc: string; items: string[] }[] = [
+  {
+    step: "1 · 定标准", desc: "先定绿光达标线，再谈配方",
+    items: ["绿光做到 530 nm，FWHM≤28 nm，反推配方", "按膜 PLQY≥92% 筛组合（保持率与绝对值分开看）"],
+  },
+  {
+    step: "2 · 选材料", desc: "同批量子点，只变配体与基体",
+    items: ["筛选 COC 用配体：成膜保持率优先", "油酸、油胺、TOPO 在 COC 里谁更合适？为什么"],
+  },
+  {
+    step: "3 · 验证复验", desc: "同批成膜配对数据说话，前沿之外必复验",
+    items: ["画一张 24 样筛选的帕累托图（过门才进前沿）", "看样品库四个数字：同批成膜前后配对了几批"],
+  },
+];
+const WELCOME_EVIDENCE: string[] = [
+  "查本地论文 CdSe/ZnS 核壳的 PLQY 记录，带页码和 DOI",
+  "成膜后红移又掉 PLQY：列竞争解释与能推翻它们的对照实验",
+  "用我的数据建模预测下一批（按批次分组防泄漏）",
 ];
 
 export function Welcome({ onPick, disabled }: { onPick: (q: string) => void; disabled: boolean }) {
+  const pickBtn = (q: string) => (
+    <button key={q} disabled={disabled} onClick={() => onPick(q)}
+      className="group flex w-full items-center justify-between gap-2 rounded-[8px] px-2 py-2 text-left text-[12.5px] leading-snug text-[var(--color-ink-2)] transition-colors hover:bg-[var(--color-rail)] hover:text-[var(--color-ink)] disabled:opacity-50">
+      <span className="min-w-0">{q}</span>
+      <ArrowUp size={12} className="shrink-0 rotate-45 text-[var(--color-ink-3)] opacity-0 transition-opacity group-hover:opacity-100" />
+    </button>
+  );
   return (
-    <div className="mx-auto flex h-full max-w-[700px] flex-col justify-center gap-6 pb-14">
-      <h1 className="m-0 text-[27px] font-semibold tracking-[-0.025em] text-[var(--color-ink)]">今天想研究点什么？</h1>
-      <div className="grid grid-cols-2 gap-2.5">
-        {EXAMPLE_GROUPS.map((g) => (
-          <section key={g.label} className="rounded-[12px] border border-[var(--color-line)] bg-white p-1.5">
-            <h2 className="m-0 px-1.5 pb-1 pt-0.5 text-[10.5px] font-medium tracking-[0.04em] text-[var(--color-ink-3)]">{g.label}</h2>
-            {g.items.map((q) => (
-              <button key={q} disabled={disabled} onClick={() => onPick(q)}
-                className="group flex w-full items-center justify-between gap-2 rounded-[7px] px-1.5 py-1.5 text-left text-[12.5px] leading-snug text-[var(--color-ink-2)] transition-colors hover:bg-[var(--color-rail)] hover:text-[var(--color-ink)] disabled:opacity-50">
-                <span className="min-w-0">{q}</span>
-                <ArrowUp size={12} className="shrink-0 rotate-45 text-[var(--color-ink-3)] opacity-0 transition-opacity group-hover:opacity-100" />
-              </button>
-            ))}
+    <div className="mx-auto flex h-full max-w-[860px] flex-col justify-center gap-5 pb-10">
+      <div>
+        <p className="m-0 mb-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--color-teal)]">
+          CdSe 量子点 · 成膜验证工作台
+        </p>
+        <h1 className="m-0 text-[26px] font-semibold leading-tight tracking-[-0.02em] text-[var(--color-ink)]">
+          同一批绿光量子点，哪种配体＋基体最值得复验？
+        </h1>
+        <p className="m-0 mt-2 max-w-[640px] text-[13px] leading-relaxed text-[var(--color-ink-2)]">
+          先定达标线（520–535 nm · FWHM≤28 · 膜 PLQY≥92%），再选配体与基体，最后用同批成膜前后配对数据和帕累托前沿做决定。按顺序点任意一步开始即可。
+        </p>
+      </div>
+
+      <div className="grid gap-2.5 md:grid-cols-3">
+        {WELCOME_STEPS.map((g) => (
+          <section key={g.step} className="rounded-[14px] border border-[var(--color-line)] bg-white p-2 shadow-[0_1px_2px_rgba(24,24,27,0.03)]">
+            <h2 className="m-0 px-2 pb-0.5 pt-1 text-[12px] font-semibold text-[var(--color-ink)]">{g.step}</h2>
+            <p className="m-0 px-2 pb-1.5 text-[11px] leading-snug text-[var(--color-ink-3)]">{g.desc}</p>
+            {g.items.map(pickBtn)}
           </section>
         ))}
       </div>
+
+      <div className="flex flex-wrap items-center gap-1.5">
+        <span className="px-1 text-[10.5px] font-semibold uppercase tracking-[0.08em] text-[var(--color-ink-3)]">证据优先</span>
+        {WELCOME_EVIDENCE.map((q) => (
+          <button key={q} disabled={disabled} onClick={() => onPick(q)}
+            className="rounded-full border border-[var(--color-line-strong)] bg-white px-3 py-1.5 text-[12px] text-[var(--color-ink-2)] transition-colors hover:border-[var(--color-teal)] hover:text-[var(--color-teal)] disabled:opacity-50">
+            {q}
+          </button>
+        ))}
+      </div>
+
+      <p className="m-0 text-[11px] leading-relaxed text-[var(--color-ink-3)]">
+        建议顺序：先用第 1 步生成实验单 → 第 2 步筛配体 → 第 3 步用样品库与筛选图复验。所有数值带来源标记（计算/启发式/文献/模型预测），缺数据会明确列出而不补造。
+      </p>
     </div>
   );
 }
@@ -334,6 +378,15 @@ function DeliverableCard({ d, onOpenPanel }: { d: Deliverable; onOpenPanel?: (p:
           </div>
         );
       })}
+      {(d.caveats || []).length > 0 && (
+        <div className="space-y-1 rounded-[10px] border border-[var(--color-amber)]/25 bg-[var(--color-amber-soft)] px-3 py-2">
+          {d.caveats!.map((c, i) => (
+            <p key={i} className="m-0 flex gap-1.5 text-[11px] leading-relaxed text-[var(--color-amber)]">
+              <AlertTriangle size={12} className="mt-0.5 shrink-0" />{c}
+            </p>
+          ))}
+        </div>
+      )}
       {(d.sources || []).length > 0 && (
         <div className="flex flex-wrap items-center gap-1.5 border-t border-[var(--color-line)] pt-2">
           {d.sources!.map((s, i) => <SourceChip key={i} s={s.type} />)}

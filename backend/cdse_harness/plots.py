@@ -301,10 +301,12 @@ def plot_film_compare(path, title=None, out=None):
 def summarize_screen(rows):
     """按组求均值/标准差与光学门槛判定；返回 (summary, pareto_groups)。
 
-    光学门槛（手册 §35/§36 的示例阈值）：每一片都要满足
+    光学门槛（手册 §35/§36 的示例阈值，单一来源 thresholds.py）：每一片都要满足
       520 ≤ nm ≤ 535, width ≤ 28, q1(薄膜绝对 PLQY) ≥ 92。
     空白组（组名以 0 结尾）只统计尺寸变化，不参与光学门槛与前沿。
+    任一片保持率 >100% 记 review_flags（先复核原液测量/吸收/几何，不当作超常发挥庆祝，手册 §37）。
     """
+    from . import thresholds as _th
     import statistics as st
     from collections import defaultdict
     groups = defaultdict(list)
@@ -322,9 +324,10 @@ def summarize_screen(rows):
         wd = [float(r["width"]) for r in grp if r.get("width") not in (None, "")]
         q1s = [float(r["q1"]) for r in grp if r.get("q1") not in (None, "")]
         gate = (not blank and bool(nm) and bool(wd) and bool(q1s)
-                and all(520.0 <= v <= 535.0 for v in nm)
-                and all(v <= 28.0 for v in wd)
-                and all(v >= 92.0 for v in q1s))
+                and all(_th.GREEN_PEAK_MIN_NM <= v <= _th.GREEN_PEAK_MAX_NM for v in nm)
+                and all(v <= _th.FWHM_MAX_NM for v in wd)
+                and all(v >= _th.FILM_PLQY_MIN_PCT for v in q1s))
+        review_flags = ["retention_over_100"] if any(v > 100 for v in rr) else []
         out.append({
             "group": g, "n": len(grp), "blank": blank,
             "R_mean": round(st.mean(rr), 4) if rr else None,
@@ -334,7 +337,7 @@ def summarize_screen(rows):
             "nm_min": min(nm) if nm else None, "nm_max": max(nm) if nm else None,
             "width_max": max(wd) if wd else None,
             "q1_min": min(q1s) if q1s else None,
-            "gate_pass": gate,
+            "gate_pass": gate, "review_flags": review_flags,
             "status": "blank" if blank else ("pass" if gate else "fail"),
             "kind": "synthetic" if all(str(r.get("kind") or "") == "synthetic" for r in grp) else "mixed",
         })

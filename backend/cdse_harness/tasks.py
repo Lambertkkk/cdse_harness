@@ -442,7 +442,9 @@ def advance(state, question, svc):
                 "hint": s.get("hint"), "unit": s.get("unit"), "options": opts,
                 "filled": _filled_view(state)}
 
-    # 5) 可选槽位也顺带问一次（只问一次，不纠缠）
+    # 5) 可选槽位不再追问（手册交互原则：只为必填缺项打扰用户一次）
+    #    有默认值的直接落默认值；无默认值的跳过不设，并在实验单 caveats 里标注缺省。
+    skipped_optional = []
     for s in spec["slots"]:
         if s["required"]:
             continue
@@ -457,21 +459,12 @@ def advance(state, question, svc):
             if not ok:
                 continue
         if s.get("default") is not None:
-            # 有默认值的可选槽位直接落默认值，不问
             state["slots"].setdefault(s["key"], s["default"])
-            continue
-        if s["key"] in state["asked"]:
+            if state["slots"].get(s["key"]) in (None, ""):
+                state["slots"][s["key"]] = s["default"]
             continue
         if state["slots"].get(s["key"]) in (None, ""):
-            state["pending"] = s["key"]
-            state["asked"].append(s["key"])
-            return {"kind": "task", "task": task_key, "task_name": spec["name"],
-                    "status": "need_info", "slots": dict(state["slots"]),
-                    "missing": [s["key"]],
-                    "question": s.get("question") or f"请给出 {s['label']}",
-                    "hint": s.get("hint"), "unit": s.get("unit"),
-                    "options": list(s.get("options") or []) + ["跳过"],
-                    "optional": True, "filled": _filled_view(state)}
+            skipped_optional.append(s["label"])
 
     # 6) 齐了 → 跑流水线
     runner = {"target_peak": _run_target_peak, "ligand_screen": _run_ligand_screen,
@@ -479,6 +472,9 @@ def advance(state, question, svc):
               "literature": _run_literature, "plot": _run_plot}[task_key]
     try:
         deliverable = runner(state["slots"], svc)
+        if skipped_optional:
+            deliverable.setdefault("caveats", []).append(
+                f"可选信息未提供（{'、'.join(skipped_optional)}）：按缺省不设，结果中已标注；需要时补一句即可重跑。")
         state["status"] = "done"
         state["deliverable"] = deliverable
         return {"kind": "task", "task": task_key, "task_name": spec["name"],
@@ -885,9 +881,14 @@ def _run_plot(slots, svc):
         sections.append(_sec_table("膜数据", ["样品", "溶液 PLQY%", "膜 PLQY%", "保持率%"],
                                    [[x["sample"], str(x["solution_PLQY_pct"]),
                                      str(x["film_PLQY_pct"]), str(x["retention_pct"])] for x in r["rows"]]))
+    caveats = list(r.get("warnings") or [])
+    flagged = [x["group"] for x in (r.get("summary") or []) if x.get("review_flags")]
+    if flagged:
+        caveats.append(f"组 {', '.join(flagged)} 出现保持率 >100%：先复核原液 PLQY 的吸收与积分球几何，"
+                       "复核前不把该组当作超常发挥的候选（与绝对 PLQY 越界是两个问题）。")
     return _sheet(f"科研绘图：{kind}", "plot", slots, sections,
                   sources=[{"type": "plot_artifact", "detail": str(r.get("dir"))}],
-                  caveats=list(r.get("warnings") or []))
+                  caveats=caveats)
 
 
 def _run_literature(slots, svc):

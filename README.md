@@ -11,10 +11,11 @@
 ## 知识库与 RAG
 
 - `backend/cdse_harness/kb.py`：BM25 检索（中英混合分词），离线可用，启动约 1 秒。
-- 语料：**35 条 curated CdSe/量子点前沿知识**（限域/Brus 参数/热注入/前驱体/X-L-Z 配体/配体交换/核壳/缺陷/PLQY/FWHM/相/纳米片/掺杂/表征/稳定性/COC 界面/DOE/安全/PerovAgent/公开基准等）
+- 语料：**38 条 curated CdSe/量子点前沿知识**（限域/Brus 参数/热注入/前驱体/X-L-Z 配体/配体交换/核壳/缺陷/PLQY/FWHM/相/纳米片/掺杂/表征/稳定性/COC 界面/DOE/安全/PerovAgent/公开基准 + 手册精读 3 条：生成式规划/ChatExtract/交联壳层）
   + **本地宽层语料 8,180 条标题+摘要**（自动接入 `../CdSe_QD_KG_Project/02_文献数据库`）
   + 用户笔记 / PDF 抽取切片（`data/kb_extra.jsonl`，持久化）。
 - **本地论文全文库**（`paper_kb.py`，SQLite FTS5）：本地下载的近千篇量子点论文（`D:\CdSe\CdSe文献2016-2026\文献PDF_2016-2026_OA`，947 篇）逐篇抽文本切片入库（`data/paper_kb.sqlite3`，不进仓库），按 sha256 去重、断点续跑（重跑只补缺）、元数据（题名/DOI/年份/期刊）取自 catalog 题录与下载日志；中文查询走「逐字空格化+双字短语」、英文词前缀，OR 召回 + FTS5 bm25 排序。扫描版无文本层计为 `no_text` 跳过。全量导入约 6–8 分钟：右栏「知识库」页点「开始导入」看进度，或命令行 `python scripts/import_paper_kb.py [--limit N] [--root 目录]`。
+- 手册取舍与交互规格：见 `docs/manual-v2-analysis.md`（哪些章节进产品、哪些延后、验收口径与失效保护）。任务流程只为必填缺项追问一次，可选信息不再打断、直接在实验单标注缺省；验收门槛单一来源在 `thresholds.py`。
 - 对话自动 RAG：每次提问合并检索（BM25 层优先 + 本地论文全文补充，`service._kb_search`）top 片段注入系统上下文，响应带 `kb_hits` 并在界面显示来源类型/DOI；模型也会按需调用 `kb_search`。
 - 右栏「知识库」页：分类浏览（全部/精选知识/我的笔记/本地论文/文献·PDF）、中英混合检索、新增笔记、**编辑/删除/重建索引**、按 PDF 文件名批量删除切片、本地论文导入进度与删除、语料构成统计。
 - 可管理范围：`user_note` 与 PDF 切片可改可删；`curated_knowledge` 可改不可删（修改以覆盖形式持久化到 `data/kb_extra.jsonl`，启动时优先于内置条目）；宽层语料 `literature_evidence`（非 PDF 切片）只读；本地论文以篇为单位可删（删该篇全部切片与全文索引）。

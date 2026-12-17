@@ -379,16 +379,14 @@ class TestTaskEngine(unittest.TestCase):
         self.assertFalse(tasks._is_accept("我想做到 530 纳米"))
 
     def test_target_peak_pipeline_end_to_end(self):
-        """完整跑一遍：只问一次 FWHM，然后出实验单。"""
+        """完整跑一遍：可选 FWHM 上限不再追问，直接出实验单并在 caveats 标注缺省（手册交互规格）。"""
         svc = HarnessService()
         r1 = svc.run_session("做到 530 nm", session_id="e2e-tp")
         t1 = r1.get("task") or {}
-        self.assertEqual(t1.get("status"), "need_info")
+        self.assertEqual(t1.get("status"), "done", f"失败: {t1.get('error')}")
         self.assertEqual(t1.get("task"), "target_peak")
-        r2 = svc.run_session("跳过", session_id="e2e-tp")
-        t2 = r2.get("task") or {}
-        self.assertEqual(t2.get("status"), "done", f"失败: {t2.get('error')}")
-        d = t2["deliverable"]
+        d = t1["deliverable"]
+        self.assertTrue(any("FWHM" in c and "未提供" in c for c in d.get("caveats") or []), d.get("caveats"))
         self.assertEqual(d["kind"], "experiment_sheet")
         # 必须有配方表与风险
         titles = [s["title"] for s in d["sections"]]
