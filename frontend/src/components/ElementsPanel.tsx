@@ -70,26 +70,26 @@ export function ElementsPanel({ showToast, onOpenLigand }: {
         aria-label={`${sym} ${ZH_NAME[sym] || ""}`}
         className={cn(
           "relative aspect-square rounded-[6px] transition-all",
-          curated ? CATEGORY_CLS[cat] : "bg-slate-50 text-slate-400 hover:bg-slate-100",
-          curated && "font-semibold ring-1 ring-black/10 hover:scale-110",
+          curated ? CATEGORY_CLS[cat] : "bg-[#fafafa] text-slate-500 ring-1 ring-slate-100 hover:bg-slate-100",
+          curated && "font-semibold hover:scale-105",
           dim && "opacity-25",
-          sel === sym && "z-10 scale-110 ring-2 ring-[var(--color-teal)]",
+          sel === sym && "z-10 scale-105 ring-2 ring-[var(--color-teal)]",
         )}>
-        <span className="absolute left-[3px] top-[1px] text-[7px] leading-none opacity-60">
+        <span className="absolute left-[3px] top-[1px] leading-none opacity-60" style={{ fontSize: "clamp(6px, 1.7cqw, 9px)" }}>
           {ALL_ELEMENTS.find((e) => e.sym === sym)?.z}
         </span>
-        <span className="text-[11px] leading-none">{sym}</span>
+        <span className="leading-none" style={{ fontSize: "clamp(9px, 3.4cqw, 15px)" }}>{sym}</span>
       </button>
     );
   };
 
   const mainRows = [1, 2, 3, 4, 5, 6, 7].map((row) => (
-    <div key={row} className="grid gap-[3px]" style={{ gridTemplateColumns: "repeat(18, minmax(0, 1fr))" }}>
+    <div key={row} className="grid gap-1" style={{ gridTemplateColumns: "repeat(18, minmax(0, 1fr))" }}>
       {Array.from({ length: 18 }, (_, i) => cell(POS.get(`${row}:${i + 1}`), row, i + 1))}
     </div>
   ));
   const fRows = [8, 9].map((row) => (
-    <div key={row} className="grid gap-[3px]" style={{ gridTemplateColumns: "repeat(18, minmax(0, 1fr))" }}>
+    <div key={row} className="grid gap-1" style={{ gridTemplateColumns: "repeat(18, minmax(0, 1fr))" }}>
       <div className="col-span-2" />
       {Array.from({ length: 15 }, (_, i) => cell(POS.get(`${row}:${i + 3}`), row, i + 3))}
       <div />
@@ -97,20 +97,18 @@ export function ElementsPanel({ showToast, onOpenLigand }: {
   ));
 
   return (
-    <div className="space-y-3">
-      <div className="flex items-center gap-2">
-        <div className="min-w-0 flex-1">
-          <h3 className="m-0 text-[13px] font-semibold">元素周期表 · 量子点视角</h3>
-          <p className="m-0 mt-0.5 text-[10.5px] leading-snug text-[var(--color-ink-3)]">
-            点元素看它在 QD 体系的角色与参数；彩色格为 {curatedCount} 个相关元素，其余仅作定位。
-          </p>
+    <div className="space-y-3 [container-type:inline-size]">
+      <div className="space-y-2">
+        <div className="flex items-baseline justify-between gap-2">
+          <h3 className="m-0 text-[13px] font-semibold">元素周期表</h3>
+          <span className="shrink-0 text-[10.5px] text-[var(--color-ink-3)]">彩色 {curatedCount} 个 QD 相关元素</span>
         </div>
-        <div className="relative w-[128px] shrink-0">
-          <Search size={12} className="pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 text-[var(--color-ink-3)]" />
+        <div className="relative">
+          <Search size={12} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-[var(--color-ink-3)]" />
           <input value={query} onChange={(e) => setQuery(e.target.value)}
             onKeyDown={(e) => { if (e.key === "Enter" && !e.nativeEvent.isComposing) jump(); }}
-            placeholder="搜元素 Cd / 硒" aria-label="搜索元素"
-            className="ctl-input w-full py-1 pl-7 text-[11.5px]" />
+            placeholder="搜元素，如 Cd、硒、Zn" aria-label="搜索元素"
+            className="ctl-input w-full py-1.5 pl-8 text-[12px]" />
         </div>
       </div>
 
@@ -131,14 +129,14 @@ export function ElementsPanel({ showToast, onOpenLigand }: {
         )}
       </div>
 
-      <div className="space-y-[3px] rounded-[10px] border border-[var(--color-line)] bg-white p-2">
+      <div className="space-y-1 rounded-[10px] border border-[var(--color-line)] bg-white p-2.5">
         {mainRows}
         <div className="h-1.5" />
         {fRows}
       </div>
 
       {info ? (
-        <section className="space-y-2.5 rounded-[var(--radius-card)] border border-[var(--color-line)] bg-[var(--color-canvas)] p-3.5">
+        <section className="space-y-3 rounded-[var(--radius-card)] border border-[var(--color-line)] bg-[var(--color-canvas)] p-4">
           <div className="flex items-center gap-2.5">
             <span className={cn("grid h-11 w-11 shrink-0 place-items-center rounded-[10px] text-[16px] font-bold", CATEGORY_CLS[categoryOf(sel)])}>
               {info.sym}
@@ -160,17 +158,33 @@ export function ElementsPanel({ showToast, onOpenLigand }: {
             </div>
           </div>
 
-          <dl className="grid grid-cols-2 gap-x-3 gap-y-1 text-[11.5px]">
-            <div className="flex justify-between gap-2"><dt className="text-[var(--color-ink-3)]">电负性 (Pauling)</dt><dd className="m-0 font-medium tabular-nums">{info.eneg ?? "—"}</dd></div>
-            <div className="flex justify-between gap-2"><dt className="text-[var(--color-ink-3)]">常见氧化态</dt><dd className="m-0 font-medium">{info.ox || "—"}</dd></div>
-            <div className="flex justify-between gap-2"><dt className="text-[var(--color-ink-3)]">离子半径 (VI, pm)</dt><dd className="m-0 font-medium tabular-nums">{info.radiusPm ?? "—"}</dd></div>
-            <div className="flex justify-between gap-2"><dt className="text-[var(--color-ink-3)]">典型化合物/前驱体</dt><dd className="m-0 min-w-0 truncate text-right font-medium" title={info.compounds}>{info.compounds || "—"}</dd></div>
-          </dl>
+          <div className="grid grid-cols-3 divide-x divide-[var(--color-line)] rounded-[10px] border border-[var(--color-line)] bg-white py-2">
+            {([
+              ["电负性", info.eneg ?? "—"],
+              ["氧化态", info.ox || "—"],
+              ["离子半径 (VI)", info.radiusPm != null ? `${info.radiusPm} pm` : "—"],
+            ] as const).map(([label, value]) => (
+              <div key={label} className="px-3 text-center">
+                <div className="text-[15px] font-semibold leading-tight tabular-nums text-[var(--color-ink)]">{value}</div>
+                <div className="mt-0.5 text-[10px] text-[var(--color-ink-3)]">{label}</div>
+              </div>
+            ))}
+          </div>
+          {info.compounds && (
+            <p className="m-0 text-[12px] leading-relaxed text-[var(--color-ink-2)]">
+              <span className="text-[var(--color-ink-3)]">典型化合物/前驱体：</span>{info.compounds}
+            </p>
+          )}
 
-          {info.role && <p className="m-0 text-[12px] leading-relaxed text-[var(--color-ink-2)]"><b className="text-[var(--color-ink)]">QD 中的角色：</b>{info.role}</p>}
-          {info.note && <p className="m-0 text-[11.5px] leading-relaxed text-[var(--color-ink-2)]">{info.note}</p>}
+          {info.role && (
+            <div>
+              <div className="mb-1 text-[10.5px] font-medium uppercase tracking-wide text-[var(--color-ink-3)]">QD 中的角色</div>
+              <p className="m-0 text-[13px] leading-relaxed text-[var(--color-ink-2)]">{info.role}</p>
+            </div>
+          )}
+          {info.note && <p className="m-0 text-[12.5px] leading-relaxed text-[var(--color-ink-2)]">{info.note}</p>}
           {info.bulk && (
-            <p className="m-0 rounded-[8px] bg-[var(--color-rail)] px-2.5 py-1.5 text-[11px] text-[var(--color-ink-2)]">
+            <p className="m-0 rounded-[8px] bg-[var(--color-rail)] px-3 py-2 text-[11.5px] leading-relaxed text-[var(--color-ink-2)]">
               体相 {info.bulk.compound}：带隙 {info.bulk.gapEv} eV · 晶格常数 {info.bulk.latticeA} Å（{info.bulk.structure}）— QD 中另有尺寸限域与应变修正。
             </p>
           )}
@@ -235,7 +249,7 @@ export function ElementsPanel({ showToast, onOpenLigand }: {
       )}
 
       <p className="m-0 text-[10px] leading-relaxed text-[var(--color-ink-3)]">
-        数据口径：电负性 Pauling；离子半径 Shannon 六配位；体相带隙/晶格为闪锌矿近似值，QD 尺寸效应另计。彩色格为本领域常用元素详解。
+        电负性为 Pauling 值；离子半径为 Shannon 六配位；体相参数为闪锌矿近似。
       </p>
     </div>
   );
