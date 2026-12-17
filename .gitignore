@@ -18,6 +18,9 @@ data/reference/
 data/discovery_runs/
 data/models/
 data/sessions.json
+data/paper_kb.sqlite3*
+data/catalog.sqlite3-wal
+data/catalog.sqlite3-shm
 .pytest_cache/
 *.log
 *.tsbuildinfo

@@ -22,6 +22,7 @@ export const SOURCE_META: Record<string, { label: string; cls: string }> = {
   digitized: { label: "读图数字化", cls: "bg-orange-50 text-orange-700 border-orange-200" },
   mechanism_evidence: { label: "机理证据图", cls: "bg-teal-50 text-teal-700 border-teal-200" },
   computed_from_data: { label: "数据计算", cls: "bg-slate-100 text-slate-600 border-slate-200" },
+  local_paper: { label: "本地论文", cls: "bg-rose-50 text-rose-700 border-rose-200" },
 };
 
 export function SourceChip({ s }: { s?: string }) {

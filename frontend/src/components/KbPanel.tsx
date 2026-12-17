@@ -3,17 +3,19 @@ import { BookOpen, Search, Plus, Pencil, Trash2, Check, X, RotateCcw, FileText }
 import { api } from "../lib/api";
 
 type Doc = { id: string; title: string; text: string; source_type: string; source?: string; doi?: string;
-  year?: string; venue?: string; tags?: string[]; edited?: boolean; editable?: boolean; deletable?: boolean };
+  year?: string; venue?: string; tags?: string[]; edited?: boolean; editable?: boolean; deletable?: boolean;
+  chunks?: number; pages?: number };
 
 const TYPES = [
   ["", "全部"],
   ["curated_knowledge", "精选知识"],
   ["user_note", "我的笔记"],
+  ["local_paper", "本地论文"],
   ["literature_evidence", "文献/PDF"],
 ] as const;
 
 const LABEL: Record<string, string> = {
-  curated_knowledge: "精选", user_note: "笔记", literature_evidence: "文献",
+  curated_knowledge: "精选", user_note: "笔记", literature_evidence: "文献", local_paper: "本地论文",
 };
 
 /* 知识库管理：浏览 / 检索 / 新增 / 编辑 / 删除 / 重建索引 */
@@ -31,12 +33,55 @@ export function KbPanel({ kbStats, onRefresh, showToast }: { kbStats: any; onRef
   const [newDoc, setNewDoc] = useState({ title: "", text: "", tags: "", doi: "" });
   const [pdfFile, setPdfFile] = useState("");
 
+  const [job, setJob] = useState<any>(null);
+  const [polling, setPolling] = useState(false);
+
   const load = async (sourceType = tab, query = q) => {
     setBusy(true);
     try {
+      if (sourceType === "local_paper") {
+        const r = await api.kbPapersList({ q: query || undefined, limit: 300 });
+        setDocs((r.papers || []).map((p: any) => ({
+          id: p.id, title: p.title || p.filename, source_type: "local_paper",
+          text: `${p.doi || "无 DOI"}${p.year ? ` · ${p.year}` : ""} · ${p.pages ?? "—"} 页 · ${p.n_chunks ?? 0} 切片 · ${p.filename}`,
+          doi: p.doi, year: p.year != null ? String(p.year) : "", venue: p.venue,
+          editable: false, deletable: true, chunks: p.n_chunks, pages: p.pages,
+        })));
+        setTotal(r.total || 0);
+        return;
+      }
       const r = await api.kbList({ source_type: sourceType || undefined, q: query || undefined, limit: 300 });
       setDocs(r.docs || []); setTotal(r.total || 0);
     } catch (e: any) { showToast(String(e?.message || e)); } finally { setBusy(false); }
+  };
+
+  // 本地论文导入进度轮询（后台线程跑，页面关掉重开也能续看状态；已入库的自动跳过）
+  useEffect(() => {
+    api.kbImportStatus().then((s) => { setJob(s); if (s.running) setPolling(true); }).catch(() => {});
+  }, []);
+  useEffect(() => {
+    if (!polling) return;
+    const t = window.setInterval(async () => {
+      try {
+        const s = await api.kbImportStatus();
+        setJob(s);
+        if (!s.running) {
+          setPolling(false);
+          onRefresh();
+          showToast(s.error ? `论文导入出错：${s.error}` : `本地论文导入完成：新增 ${s.imported} 篇、跳过 ${s.skipped} 篇、共 ${s.chunks} 切片`);
+        }
+      } catch { /* 下个周期重试 */ }
+    }, 2000);
+    return () => window.clearInterval(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [polling]);
+
+  const startImport = async () => {
+    try {
+      const s = await api.kbImportLibrary();
+      setJob(s); setPolling(true);
+      showToast("已开始后台导入（已入库的论文会自动跳过，可关掉面板继续）");
+    } catch (e: any) { showToast(String(e?.message || e)); }
   };
 
   useEffect(() => { load(tab, q); /* eslint-disable-next-line */ }, [tab]);
@@ -66,7 +111,7 @@ export function KbPanel({ kbStats, onRefresh, showToast }: { kbStats: any; onRef
 
   const remove = async (d: Doc) => {
     try {
-      if (d.id.startsWith("pdf:")) await api.kbDelete(d.id);
+      if (d.source_type === "local_paper") await api.kbPaperDelete(d.id);
       else await api.kbDelete(d.id);
       await load(); onRefresh(); showToast("已删除");
     } catch (e: any) { showToast(String(e?.message || e)); }
@@ -91,7 +136,7 @@ export function KbPanel({ kbStats, onRefresh, showToast }: { kbStats: any; onRef
       <div className="flex items-center justify-between">
         <h3 className="m-0 text-[13px] font-semibold">知识库</h3>
         <div className="flex items-center gap-2 text-[10.5px] text-[var(--color-ink-3)]">
-          <span>{kbStats?.n_docs ?? total} 篇</span>
+          <span>{kbStats?.n_docs ?? total} 条知识{kbStats?.papers?.n_papers ? ` · 本地论文 ${kbStats.papers.n_papers} 篇（${kbStats.papers.n_chunks} 切片）` : ""}</span>
           <button onClick={reindex} className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 hover:bg-[#f4f4f5] hover:text-[var(--color-ink)]" title="重建 BM25 索引">
             <RotateCcw size={11} /> 重建索引
           </button>
@@ -119,6 +164,38 @@ export function KbPanel({ kbStats, onRefresh, showToast }: { kbStats: any; onRef
         </div>
         <button onClick={search} disabled={searching || !q.trim()}
           className="rounded-[9px] bg-[var(--color-ink)] px-3 text-[11.5px] font-medium text-white disabled:opacity-30">{searching ? "…" : "检索"}</button>
+      </div>
+
+      {/* 本地论文全文库导入 */}
+      <div className="space-y-2 rounded-[10px] border border-[var(--color-line)] bg-white p-2.5">
+        <div className="flex items-center gap-2">
+          <FileText size={13} className="shrink-0 text-[var(--color-teal)]" />
+          <div className="min-w-0 flex-1">
+            <div className="text-[12px] font-medium">本地论文全文库</div>
+            <div className="truncate text-[10.5px] text-[var(--color-ink-3)]" title="D:\CdSe\CdSe文献2016-2026\文献PDF_2016-2026_OA">
+              {kbStats?.papers?.n_papers
+                ? `已导入 ${kbStats.papers.n_papers} 篇 · ${kbStats.papers.n_chunks} 切片（可检索，带页码）`
+                : "扫描 D:\\CdSe\\CdSe文献2016-2026 的本地 PDF（约 947 篇）建全文索引"}
+            </div>
+          </div>
+          <button onClick={startImport} disabled={polling || job?.running}
+            className="shrink-0 rounded-[8px] bg-[var(--color-ink)] px-2.5 py-1.5 text-[11px] font-medium text-white transition-opacity hover:opacity-85 disabled:opacity-40">
+            {job?.running || polling ? "导入中…" : kbStats?.papers?.n_papers ? "继续导入（补缺）" : "开始导入"}
+          </button>
+        </div>
+        {(job?.running || polling || (job && job.done > 0)) && (
+          <div className="space-y-1">
+            <div className="h-1.5 overflow-hidden rounded-full bg-[var(--color-rail)]">
+              <div className="h-full rounded-full bg-[var(--color-teal)] transition-all"
+                style={{ width: `${job?.total ? Math.min(100, Math.round(((job.done || 0) / job.total) * 100)) : 0}%` }} />
+            </div>
+            <div className="flex justify-between text-[10px] text-[var(--color-ink-3)]">
+              <span>{job?.done || 0}/{job?.total || "…"} · 新增 {job?.imported || 0} · 跳过 {job?.skipped || 0} · 切片 {job?.chunks || 0}</span>
+            </div>
+            {job?.current && <div className="truncate text-[10px] text-[var(--color-ink-3)]" title={job.current}>当前：{job.current}</div>}
+            {job?.error && <div className="text-[10.5px] text-[var(--color-danger)]">错误：{job.error}</div>}
+          </div>
+        )}
       </div>
 
       <div className="flex items-center gap-2">
@@ -150,7 +227,7 @@ export function KbPanel({ kbStats, onRefresh, showToast }: { kbStats: any; onRef
       {hits && (
         <div className="space-y-2">
           <div className="flex items-center justify-between text-[10.5px] text-[var(--color-ink-3)]">
-            <span>BM25 命中 {hits.length} 条</span>
+            <span>检索命中 {hits.length} 条（含本地论文全文）</span>
             <button onClick={() => setHits(null)} className="hover:text-[var(--color-ink)]">返回列表</button>
           </div>
           {hits.map((h, i) => (
@@ -246,6 +323,7 @@ export function KbPanel({ kbStats, onRefresh, showToast }: { kbStats: any; onRef
 function TypeChip({ t }: { t?: string }) {
   if (!t) return null;
   const cls = t === "curated_knowledge" ? "bg-indigo-50 text-indigo-700"
-    : t === "user_note" ? "bg-emerald-50 text-emerald-700" : "bg-sky-50 text-sky-700";
+    : t === "user_note" ? "bg-emerald-50 text-emerald-700"
+    : t === "local_paper" ? "bg-rose-50 text-rose-700" : "bg-sky-50 text-sky-700";
   return <span className={`rounded px-1.5 py-px text-[9.5px] font-medium ${cls}`}>{LABEL[t] || t}</span>;
 }

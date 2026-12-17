@@ -56,6 +56,20 @@ export const api = {
   kbAddPdf: (path: string) =>
     request("/api/kb/add_pdf", { method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ path }) }),
+  kbPapersList: (opts?: { q?: string; limit?: number; offset?: number }) => {
+    const qs = new URLSearchParams();
+    if (opts?.q) qs.set("q", opts.q);
+    if (opts?.limit) qs.set("limit", String(opts.limit));
+    if (opts?.offset) qs.set("offset", String(opts.offset));
+    const s = qs.toString();
+    return request(`/api/kb/papers/list${s ? `?${s}` : ""}`);
+  },
+  kbImportLibrary: () =>
+    request("/api/kb/import_library", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" }),
+  kbImportStatus: () => request("/api/kb/import_status"),
+  kbPaperDelete: (id: string) =>
+    request("/api/kb/papers/delete", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id }) }),
   litSave: (data: Json) =>
     request("/api/literature/save", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) }),
   uploadSpectrum: (name: string, dataBase64: string) =>

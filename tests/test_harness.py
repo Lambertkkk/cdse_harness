@@ -1223,3 +1223,57 @@ class TestPathsLocksAndSessions(unittest.TestCase):
             self.assertEqual(got[0]["turns"][0]["question"], "q")
             p.write_text("{broken", encoding="utf-8")
             self.assertEqual(session_store.load_sessions(p), [])
+
+
+class TestPaperKb(unittest.TestCase):
+    """本地论文全文库：切片/中文 FTS 查询构造/导入去重续跑/检索。"""
+
+    def test_chunk_text_long_and_short(self):
+        from cdse_harness import paper_kb
+        self.assertEqual(paper_kb.chunk_text("too short"), [])
+        long_text = ("CdSe quantum dots with oleic acid ligands. " * 200)
+        chunks = paper_kb.chunk_text(long_text)
+        self.assertGreaterEqual(len(chunks), 3)
+        self.assertTrue(all(len(c) <= paper_kb.CHUNK_SIZE + 50 for c in chunks))
+
+    def test_fts_index_and_query_cjk(self):
+        from cdse_harness import paper_kb
+        self.assertEqual(paper_kb.fts_index_text("量子点QD"), "量 子 点 QD")
+        q = paper_kb.build_fts_query("量子点 ligand exchange")
+        self.assertIn('"量 子"', q)
+        self.assertIn('"子 点"', q)
+        self.assertIn("ligand*", q)
+        self.assertEqual(paper_kb.build_fts_query("  "), "")
+
+    def test_import_dedupe_resume_and_search(self):
+        import tempfile
+        from unittest import mock
+        from cdse_harness import paper_kb
+        fake_text = ("CdSe quantum dot ligand exchange with oleic acid. "
+                     "配体交换会改变PLQY与FWHM。Hot injection at 240 C for 60 s gives green emission. " * 8)
+        with tempfile.TemporaryDirectory() as td:
+            root = pathlib.Path(td)
+            (root / "a.pdf").write_bytes(b"%PDF-fake-a")
+            (root / "b.pdf").write_bytes(b"%PDF-fake-a")  # 同内容 → 同 sha，第二篇应被去重
+            (root / "c.pdf").write_bytes(b"%PDF-fake-c")
+            db = root / "paper_kb.sqlite3"
+            with mock.patch("cdse_harness.paper_kb.literature.pdf_text",
+                            return_value=[{"page": 1, "text": fake_text}]):
+                r1 = paper_kb.import_papers(root=root, db_path=db)
+                self.assertEqual(r1["imported"], 2)          # a、c（b 同 sha 跳过）
+                self.assertEqual(r1["skipped_existing"], 1)
+                self.assertGreater(r1["chunks"], 0)
+                hits = paper_kb.search("ligand exchange", limit=5, db_path=db)
+                self.assertTrue(hits and hits[0]["source_type"] == "local_paper")
+                hits_zh = paper_kb.search("配体交换", limit=5, db_path=db)
+                self.assertTrue(hits_zh)
+                listed = paper_kb.list_papers(db_path=db)
+                self.assertEqual(listed["total"], 2)
+                # 续跑：全部跳过，不重复导入
+                r2 = paper_kb.import_papers(root=root, db_path=db)
+                self.assertEqual(r2["imported"], 0)
+                self.assertEqual(r2["skipped_existing"], 3)
+                # 删除一篇后可再搜到另一篇
+                pid = listed["papers"][0]["id"]
+                self.assertTrue(paper_kb.delete_paper(pid, db_path=db)["ok"])
+                self.assertEqual(paper_kb.stats_count(db)["n_papers"], 1)

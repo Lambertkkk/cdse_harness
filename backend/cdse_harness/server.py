@@ -35,7 +35,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, unquote, urlparse
 
 from . import (catalog, digitize, gamut, litlib, literature, mechanism, ml, notebook,
-               paths, plots, providers, session_store, structure3d, spectra, xtb)
+               paper_kb, paths, plots, providers, session_store, structure3d, spectra, xtb)
 from .service import HarnessService
 
 REPO = pathlib.Path(__file__).resolve().parents[2]
@@ -63,6 +63,7 @@ _WRITE_ROUTES = {
     "/api/literature/save", "/api/literature/approve", "/api/notebook/add",
     "/api/plugins/save", "/api/discovery/run", "/api/catalog/import",
     "/api/litlib/import", "/api/litlib/import_oa", "/api/litlib/import_ris", "/api/xtb/run",
+    "/api/kb/papers/delete",
 }
 
 
@@ -139,7 +140,14 @@ def _make_handler(service: HarnessService):
                     plugin = cfg.get("plugin") if cfg else None
                 return self._send_json(providers.list_models(plugin))
             if path == "/api/kb/stats":
-                return self._send_json(service.kb().stats())
+                return self._send_json({**service.kb().stats(), "papers": paper_kb.stats_count()})
+            if path == "/api/kb/papers/list":
+                return self._send_json(paper_kb.list_papers(
+                    query=(qs.get("q") or [""])[0],
+                    limit=int((qs.get("limit") or ["100"])[0]),
+                    offset=int((qs.get("offset") or ["0"])[0])))
+            if path == "/api/kb/import_status":
+                return self._send_json(paper_kb.job_status())
             if path == "/api/kb/list":
                 st = (qs.get("source_type") or [None])[0]
                 q = (qs.get("q") or [""])[0]
@@ -149,7 +157,7 @@ def _make_handler(service: HarnessService):
             if path == "/api/kb/search":
                 q = (qs.get("q") or [""])[0]
                 lim = int((qs.get("limit") or ["6"])[0])
-                return self._send_json(service.kb().search(q, limit=lim))
+                return self._send_json(service._kb_search(q, limit=lim))
             if path == "/api/data/files":
                 return self._send_json(ml.list_data_files())
             if path == "/api/data/describe":
@@ -304,6 +312,16 @@ def _make_handler(service: HarnessService):
             if route == "/api/kb/reindex":
                 service.kb()._rebuild()
                 return self._send_json({"ok": True, **service.kb().stats()})
+            if route == "/api/kb/papers/search":
+                return self._send_json({"results": paper_kb.search(
+                    str(data.get("query") or ""), limit=int(data.get("limit") or 8))})
+            if route == "/api/kb/papers/delete":
+                return self._send_json(paper_kb.delete_paper(str(data.get("id") or "")))
+            if route == "/api/kb/import_library":
+                # 后台线程导入（不长持写入锁；任务内部按篇事务提交，重复启动被拒绝）
+                return self._send_json(paper_kb.start_import(
+                    root=data.get("root") or None,
+                    limit=int(data["limit"]) if data.get("limit") else None))
             if route == "/api/ml/train":
                 try:
                     return self._send_json(ml.train_model(

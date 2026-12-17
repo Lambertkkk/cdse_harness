@@ -16,7 +16,7 @@ import uuid
 
 from .agent import CdSeResearchAgent
 from . import (catalog, digitize, discovery, gamut, literature, litlib, mechanism, ml,
-               notebook, paths, plots, providers, structure3d, tasks, xtb, spectra as spectra_mod)
+               notebook, paper_kb, paths, plots, providers, structure3d, tasks, xtb, spectra as spectra_mod)
 from .ligands import BUILTIN_LIGANDS
 
 REPO = pathlib.Path(__file__).resolve().parents[2]
@@ -208,10 +208,10 @@ class HarnessService:
                   lambda target_nm, limit=5: self._inverse_design(target_nm, limit),
                   {"type": "object", "properties": {"target_nm": {"type": "number"}, "limit": {"type": "integer", "default": 5}},
                    "required": ["target_nm"]}, source_types=("model_prediction",))
-        r.register("kb_search", "材料学知识库检索（BM25）：curated CdSe/量子点前沿知识 + 本地宽层语料标题摘要 + 用户笔记/PDF 抽取。返回片段与来源。",
-                  lambda query, limit=6: self.kb().search(query, limit=limit),
+        r.register("kb_search", "材料学知识库检索：curated CdSe/量子点前沿知识 + 本地宽层语料标题摘要（BM25）+ 本地论文全文库（FTS5，source_type=local_paper，带页码）+ 用户笔记/PDF 抽取。返回片段与来源。",
+                  lambda query, limit=6: self._kb_search(query, limit=limit),
                   {"type": "object", "properties": {"query": {"type": "string"}, "limit": {"type": "integer", "default": 6}},
-                   "required": ["query"]}, source_types=("curated_knowledge", "literature_evidence", "user_note"))
+                   "required": ["query"]}, source_types=("curated_knowledge", "literature_evidence", "user_note", "local_paper"))
         r.register("kb_add_note", "向知识库添加一条笔记（持久化到 data/kb_extra.jsonl）。",
                   lambda title, text, tags=None, doi="": self.kb().add_note(title, text, tags=tags or [], doi=doi),
                   {"type": "object", "properties": {"title": {"type": "string"}, "text": {"type": "string"},
@@ -1095,11 +1095,25 @@ class HarnessService:
         with urllib.request.urlopen(req, timeout=120) as resp:
             return json.loads(resp.read().decode("utf-8"))
 
+    def _kb_search(self, query, limit=6):
+        """合并检索：BM25（curated/宽层摘要/笔记）优先，本地论文全文（FTS5）补充在后并去重。"""
+        bm = self.kb().search(query, limit=limit)
+        try:
+            pk = paper_kb.search(query, limit=limit)
+        except Exception:  # noqa: BLE001  全文库未建/损坏时只走 BM25
+            pk = []
+        if pk:
+            seen = {r.get("id") for r in bm.get("results", [])}
+            merged = list(bm.get("results", [])) + [r for r in pk if r.get("id") not in seen]
+            bm = {**bm, "results": merged[:limit + 4],
+                  "note": (bm.get("note") or "") + "；另含本地论文全文（local_paper，带页码，须回原文核对）命中"}
+        return bm
+
     def _run_llm(self, q, cfg, events, t0, max_steps=10):
         # RAG：自动从材料学知识库检索 top-k 片段注入系统上下文（附来源/DOI，不改变工具的数值规则）
         kb_hits = []
         try:
-            kb_hits = self.kb().search(q, limit=6).get("results", [])
+            kb_hits = self._kb_search(q, limit=6).get("results", [])
         except Exception:
             kb_hits = []
         rag_lines = []
