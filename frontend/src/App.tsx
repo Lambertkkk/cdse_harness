@@ -388,7 +388,7 @@ export function App() {
     <div className="flex h-full w-full flex-col overflow-hidden bg-[var(--color-canvas)] text-[var(--color-ink)]"
          onDrop={onDrop} onDragOver={(e) => e.preventDefault()}>
       {/* top bar —— 同时是自绘标题栏：整条可拖拽，控件区 no-drag */}
-      <header className="titlebar flex h-14 shrink-0 items-center gap-3 border-b border-[var(--color-line)] bg-white pl-5 pr-0">
+      <header className="titlebar flex h-14 shrink-0 items-center gap-3 bg-white pl-5 pr-0">
         <div className="flex items-center gap-2.5">
           <span className="grid h-7 w-7 place-items-center rounded-[9px] bg-[var(--color-ink)] text-white"><Hexagon size={15} strokeWidth={2.2} /></span>
           <span className="text-[14px] font-semibold tracking-[-0.01em]">CdSe Research Harness</span>
