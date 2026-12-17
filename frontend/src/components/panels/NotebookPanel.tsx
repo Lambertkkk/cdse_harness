@@ -7,7 +7,7 @@ export function NotebookPanel({ showToast }: { showToast: (m: string) => void })
   const [query, setQuery] = useState("");
   const [hits, setHits] = useState<any>(null);
   const [form, setForm] = useState({ material: "CdSe", solvent: "ODE", temperature_c: 240, growth_time_s: 60, oa: 0.4, oam: 0.1 });
-  const reload = () => { api.notebookList().then((r) => setBatches(r.batches || [])).catch(() => {}); };
+  const reload = () => { api.notebookList().then((r) => setBatches(r.batches || [])).catch((e) => showToast(`批次列表读取失败：${String(e?.message || e)}`)); };
   useEffect(() => { reload(); }, []);
   const add = async () => {
     try {

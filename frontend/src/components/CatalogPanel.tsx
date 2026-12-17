@@ -38,10 +38,11 @@ export function CatalogPanel({ showToast }: { showToast: (m: string) => void }) 
   const [q, setQ] = useState("");
 
   const load = () => {
-    api.catalogOverview().then((r) => setOv(r as Overview)).catch(() => {});
-    api.catalogFilms().then((r) => setFilms(r.films || [])).catch(() => {});
-    api.litlibPapers().then((r) => setPapers(r.papers || [])).catch(() => {});
-    api.litlibCoverage().then(setCov).catch(() => {});
+    const fail = (what: string) => (e: any) => showToast(`${what}失败：${String(e?.message || e)}`);
+    api.catalogOverview().then((r) => setOv(r as Overview)).catch(fail("样品概览读取"));
+    api.catalogFilms().then((r) => setFilms(r.films || [])).catch(fail("薄膜记录读取"));
+    api.litlibPapers().then((r) => setPapers(r.papers || [])).catch(fail("文献题录读取"));
+    api.litlibCoverage().then(setCov).catch(fail("文献覆盖率读取"));
   };
   useEffect(() => { load(); }, []);
 

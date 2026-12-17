@@ -2,15 +2,33 @@ import { useEffect, useState } from "react";
 import { api } from "../../lib/api";
 import { Layers, BookOpen } from "lucide-react";
 import type { Turn } from "../../lib/types";
-import { Empty, SourceChip } from "../shared";
+import { Empty, SourceChip, plotDownloads } from "../shared";
+import { ZoomableImage, plotAssetUrl } from "../ImageZoom";
 import { BrusResult, EvalResult, ExtractResult, InverseResult, LigandResult, MaterialResult, ModelPredictResult, ModelResult, PlotToolCard, PredictResult, RankingResult, SpectraResult } from "../ResultCards";
 
 export function ResultsPanel({ turn }: { turn: Turn | null }) {
-  if (!turn) return <Empty icon={Layers} text="提问后这里会显示结构化结果卡" />;
+  if (!turn) return <Empty icon={Layers} text="提问后这里会显示结构化结果卡；点击对话中任意一轮可把该轮钉到这里" />;
   const tr = turn.tools[0]?.result;
+  // 任务流水线轮次没有 tools：有图则在这里放大显示（截图里的空白页修复），无图给明确去向
+  const imgSec = turn.task?.deliverable?.sections?.find((s) => s.type === "image" && (s.png || s.svg || s.overlay));
+  if (turn.tools.length === 0 && imgSec) {
+    const src = plotAssetUrl(imgSec.png || imgSec.overlay || imgSec.svg);
+    return (
+      <div className="space-y-3">
+        <h3 className="m-0 text-[13px] font-semibold">当前结果</h3>
+        <ZoomableImage src={src} alt={imgSec.caption || imgSec.title} caption={imgSec.caption}
+          downloads={plotDownloads({ png: imgSec.png, svg: imgSec.svg, csv: imgSec.csv, overlay: imgSec.overlay })} />
+        <p className="m-0 text-[11px] leading-relaxed text-[var(--color-ink-3)]">完整实验单（参数/风险/下一步）在对话中；图在「图表」页可下载全部版本。</p>
+      </div>
+    );
+  }
+  if (turn.tools.length === 0) {
+    return <Empty icon={Layers} text={turn.task ? "本轮为任务流程，结果实验单已在对话中显示；点击对话中任意一轮可钉到这里" : "本轮为纯文本回答，没有结构化工具结果；提问含配体/配方/光谱等关键词会触发工具卡"} />;
+  }
   return (
     <div className="space-y-3">
-      <h3 className="m-0 text-[13px] font-semibold">最近一次结果</h3>
+      <h3 className="m-0 text-[13px] font-semibold">当前结果</h3>
+      <p className="m-0 -mt-1.5 text-[10.5px] text-[var(--color-ink-3)]">点击对话中任意一轮可切换到该轮</p>
       {turn.tools.map((t) => {
         const r = t.result || {};
         if (/analyze_ligand|ligand_card/.test(t.name)) return <LigandResult key={t.id} r={r} />;
@@ -47,7 +65,7 @@ export function EvidencePanel({ turn }: { turn: Turn | null }) {
     <div className="space-y-2.5">
       <h3 className="m-0 text-[13px] font-semibold">证据（标题+摘要级，须回原文）</h3>
       {rows.map((e, i) => (
-        <div key={i} className="rounded-lg border border-[var(--color-line)] bg-[var(--color-canvas)] p-2.5">
+        <div key={i} className="rounded-[10px] border border-[var(--color-line)] bg-white p-2.5 shadow-[0_1px_2px_rgba(24,24,27,0.03)]">
           <div className="mb-1 flex items-center gap-1.5">
             <SourceChip s={e._tool === "search_patents" ? "patent_sample_evidence" : "literature_evidence"} />
             <span className="text-[10px] text-[var(--color-ink-3)]">{e.year || e.priority_date || ""}</span>

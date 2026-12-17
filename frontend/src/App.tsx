@@ -1,8 +1,8 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import {
   Atom, BookOpen, Beaker, FlaskConical, FolderOpen, Gauge, Hexagon, Layers, Library,
   MessageSquarePlus, Plug, Search, Settings2, Sparkles, Thermometer, Upload, X, ChevronDown,
-  CircleDot, Network, FileText, BarChart3, Loader2, ArrowUp, PanelRight, GripVertical,
+  CircleDot, Network, FileText, BarChart3, Loader2, ArrowUp, ArrowDown, PanelRight, PanelLeft, GripVertical, Paperclip,
 } from "lucide-react";
 import { api } from "./lib/api";
 import { KbPanel } from "./components/KbPanel";
@@ -29,6 +29,32 @@ import { bytesToB64 } from "./lib/base64";
 import { PANEL_MIN_WIDTH, RIGHT_W_DEFAULT, RIGHT_W_MIN, clampRightWidth, rightWidthMax } from "./lib/layout";
 import type { PanelId, Session, ToolRun, Turn } from "./lib/types";
 import { Row } from "./components/shared";
+
+/** 右栏页签分组：研究（证据链）/ 工具 / 资料 / 系统，避免 13 个平级页签横滚找不到。 */
+const PANEL_GROUPS: { label: string; tabs: [PanelId, string][] }[] = [
+  { label: "研究", tabs: [["results", "结果"], ["evidence", "证据"], ["plots", "图表"], ["catalog", "样品"], ["notebook", "批次"]] },
+  { label: "工具", tabs: [["models", "模型"], ["data", "数据"], ["structure", "结构"], ["spectra", "光谱"], ["analysis", "分析"]] },
+  { label: "资料", tabs: [["kb", "知识库"], ["literature", "文献"]] },
+  { label: "系统", tabs: [["plugins", "插件"]] },
+];
+const PANEL_LABEL = Object.fromEntries(PANEL_GROUPS.flatMap((g) => g.tabs.map(([id, label]) => [id, label]))) as Record<PanelId, string>;
+
+function sameDay(a: Date, b: Date) { return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate(); }
+function fmtWhen(at: number): string {
+  if (!at) return "";
+  const d = new Date(at), now = new Date();
+  if (sameDay(d, now)) return d.toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit", hour12: false });
+  const y = new Date(now); y.setDate(now.getDate() - 1);
+  if (sameDay(d, y)) return "昨天";
+  return `${d.getMonth() + 1}/${d.getDate()}`;
+}
+function sessionGroupLabel(at: number): string {
+  if (!at) return "更早";
+  const d = new Date(at), now = new Date();
+  if (sameDay(d, now)) return "今天";
+  const y = new Date(now); y.setDate(now.getDate() - 1);
+  return sameDay(d, y) ? "昨天" : "更早";
+}
 
 /* ---------------- app ---------------- */
 export function App() {
@@ -110,20 +136,58 @@ export function App() {
   const activeIdRef = useRef<string | null>(activeId);
   useEffect(() => { activeIdRef.current = activeId; }, [activeId]);
 
+  const [sessionQuery, setSessionQuery] = useState("");
+  const [showDown, setShowDown] = useState(false);
+  const [leftCollapsed, setLeftCollapsed] = useState<boolean>(() => localStorage.getItem("cdse:leftCollapsed") === "1");
+  useEffect(() => { localStorage.setItem("cdse:leftCollapsed", leftCollapsed ? "1" : "0"); }, [leftCollapsed]);
+
+  // sonner 统一管理堆叠、自动消失与 aria-live；错误走 error 变体以便区分（提前定义供首屏加载失败提示用）
+  const showToast = (msg: string, kind: "info" | "error" | "success" = "info") => {
+    const text = String(msg);
+    if (kind === "error") toast.error(text);
+    else if (kind === "success") toast.success(text);
+    else toast(text);
+  };
+
   const active = useMemo(() => sessions.find((s) => s.id === activeId) ?? null, [sessions, activeId]);
 
+  // 会话以后端镜像为准（首次启动用 localStorage 种子迁移）；boot 完成前不回写，避免空表覆盖远端
+  const sessionsBootRef = useRef(false);
   useEffect(() => {
-    api.status().then(setStatus).catch(() => {});
-    api.kbStats().then(setKbStats).catch(() => {});
+    let alive = true;
+    api.sessionsGet().then((r) => {
+      if (!alive) return;
+      const remote: Session[] = Array.isArray(r.sessions) ? r.sessions : [];
+      if (remote.length) {
+        setSessions(remote);
+        setActiveId(remote[0]?.id ?? null);
+      } else {
+        // 远端为空：把本机 localStorage 旧会话迁过去（仅首次）
+        try {
+          const local: Session[] = JSON.parse(localStorage.getItem("cdse:sessions") || "[]");
+          if (local.length) api.sessionsSave(local.slice(0, 30) as any).catch(() => {});
+        } catch { /* 种子损坏则忽略 */ }
+      }
+      sessionsBootRef.current = true;
+    }).catch(() => {
+      // 后端不可达时继续用 localStorage 会话（顶部状态提示会说明后端问题）
+      sessionsBootRef.current = true;
+    });
+    return () => { alive = false; };
+  }, []);
+
+  useEffect(() => {
+    api.status().then(setStatus).catch((e) => showToast(`后端状态读取失败：${String(e?.message || e)}（请确认本地服务已启动）`, "error"));
+    api.kbStats().then(setKbStats).catch((e) => showToast(`知识库统计读取失败：${String(e?.message || e)}`, "error"));
     api.plugins().then((r) => {
       setPlugins(r.plugins || []);
       setLlmInfo(r.llm || null);
       const first = (r.plugins || []).find((p: any) => p.provider?.resolved_key) || (r.plugins || []).find((p: any) => p.provider);
       if (first) setPlugin(first.name);
-    }).catch(() => {});
-    api.skills().then((r) => setSkills(r.skills || [])).catch(() => {});
-    api.files().then((r) => setFiles(r.files || [])).catch(() => {});
-  }, []);
+    }).catch((e) => showToast(`模型插件读取失败：${String(e?.message || e)}`, "error"));
+    api.skills().then((r) => setSkills(r.skills || [])).catch((e) => showToast(`技能列表读取失败：${String(e?.message || e)}`, "error"));
+    api.files().then((r) => setFiles(r.files || [])).catch((e) => showToast(`文件列表读取失败：${String(e?.message || e)}`, "error"));
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // load model list whenever the plugin changes; persist picked model
   useEffect(() => {
@@ -135,7 +199,7 @@ export function App() {
       const saved = localStorage.getItem("cdse:model");
       const pick = rows.find((m: any) => m.id === saved)?.id || r.defaultModel || rows[0]?.id || "";
       if (pick) setModel(pick);
-    }).catch(() => setModels([])).finally(() => setModelsBusy(false));
+    }).catch((e) => { setModels([]); showToast(`模型列表读取失败：${String(e?.message || e)}`, "error"); }).finally(() => setModelsBusy(false));
   }, [plugin]);
 
   const chooseModel = (id: string) => {
@@ -167,17 +231,24 @@ export function App() {
       // 工具结果可能很大撑爆 localStorage（~5MB）：写失败时只留最近 5 个会话，避免静默丢全部历史
       try { localStorage.setItem("cdse:sessions", JSON.stringify(sessions.slice(0, 5))); } catch { /* 仍失败则放弃持久化 */ }
     }
+    // 后端镜像（防抖 600ms；boot 完成前跳过，防空表覆盖远端）
+    if (!sessionsBootRef.current) return;
+    const t = window.setTimeout(() => {
+      api.sessionsSave(sessions.slice(0, 30) as any).catch(() => {});
+    }, 600);
+    return () => window.clearTimeout(t);
   }, [sessions]);
 
   useEffect(() => { localStorage.setItem("cdse:rightW", String(rightW)); }, [rightW]);
   useEffect(() => { localStorage.setItem("cdse:rightCollapsed", rightCollapsed ? "1" : "0"); }, [rightCollapsed]);
 
-  // 窗口变窄时把右栏压回可用上限，防止被挤出可视区
+  // 窗口变窄/左栏收起状态变化时把右栏压回可用上限，防止被挤出可视区
   useEffect(() => {
-    const onResize = () => setRightW((w) => clampRightWidth(w));
+    const onResize = () => setRightW((w) => clampRightWidth(w, undefined, leftCollapsed ? 52 : 228));
+    onResize();
     window.addEventListener("resize", onResize);
     return () => window.removeEventListener("resize", onResize);
-  }, []);
+  }, [leftCollapsed]);
 
   const persistTurn = (sessionId: string, turn: Turn) => {
     setSessions((prev) => prev.map((s) => (s.id === sessionId
@@ -249,30 +320,23 @@ export function App() {
     }
   };
 
-  // sonner 统一管理堆叠、自动消失与 aria-live；错误走 error 变体以便区分
-  const showToast = (msg: string, kind: "info" | "error" | "success" = "info") => {
-    const text = String(msg);
-    if (kind === "error") toast.error(text);
-    else if (kind === "success") toast.success(text);
-    else toast(text);
-  };
-
   // 拖入 PDF：上传 → 规则抽取 → 自动存入知识库（待人工核对字段）
   const autoIngestPdf = async (path: string) => {
     const r = await api.litExtract(path).catch((err) => { showToast(String(err)); return null; });
     if (r) {
-      await api.litSave(r).catch(() => {});
-      await api.kbAddPdf(path).catch(() => {});
+      const saveErr = await api.litSave(r).then(() => null).catch((err) => String(err?.message || err));
+      const kbErr = await api.kbAddPdf(path).then(() => null).catch((err) => String(err?.message || err));
       setPanel("literature");
-      showToast(`已抽取并加入知识库：${r.file}（置信度 ${r.confidence}）`);
+      if (saveErr || kbErr) {
+        showToast(`抽取完成但入库未全部成功${saveErr ? `（待审核保存失败：${saveErr}）` : ""}${kbErr ? `（知识库切片失败：${kbErr}）` : ""}`, "error");
+      } else {
+        showToast(`已抽取并加入知识库：${r.file}（置信度 ${r.confidence}）`, "success");
+      }
       api.kbStats().then(setKbStats).catch(() => {});
     }
   };
 
-  const onDrop = async (e: React.DragEvent) => {
-    e.preventDefault();
-    const f = e.dataTransfer.files?.[0];
-    if (!f) return;
+  const ingestFile = async (f: File) => {
     if (f.name.endsWith(".pdf")) {
       const buf = await f.arrayBuffer();
       const b64 = bytesToB64(buf);
@@ -284,8 +348,27 @@ export function App() {
     } else if (/\.(csv|txt|xlsx)$/i.test(f.name)) {
       const r = await api.uploadSpectrum(f.name, bytesToB64(await f.arrayBuffer())).catch((err) => { showToast(String(err)); return null; });
       if (r) { setPanel("spectra"); showToast(`光谱已上传：${f.name}`); api.files().then((x) => setFiles(x.files || [])); }
+    } else {
+      showToast(`不支持的文件类型：${f.name}（支持 PDF / CSV / TXT / XLSX）`, "error");
     }
   };
+
+  const onDrop = async (e: React.DragEvent) => {
+    e.preventDefault();
+    const f = e.dataTransfer.files?.[0];
+    if (f) await ingestFile(f);
+  };
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const visibleSessions = sessions.filter((s) => {
+    if (!(s.title || s.turns.length > 0 || s.id === activeId)) return false;
+    const q = sessionQuery.trim();
+    if (!q) return true;
+    return (s.title || "").includes(q) || s.turns.some((t) => t.question.includes(q));
+  });
+  const sessionGroups = (["今天", "昨天", "更早"] as const)
+    .map((label) => ({ label, items: visibleSessions.filter((s) => sessionGroupLabel(s.at) === label) }))
+    .filter((g) => g.items.length > 0);
 
   const statusReady = status && !status.error;
 
@@ -354,6 +437,12 @@ export function App() {
           <Tip label="实验批次">
             <span className="inline-flex items-center gap-1.5"><Beaker size={12.5} /> {status?.notebook?.batches ?? 0}</span>
           </Tip>
+          <Tip label={leftCollapsed ? "展开左侧会话栏" : "收起左侧会话栏（给对话与图腾宽）"}>
+            <button onClick={() => setLeftCollapsed((v) => !v)} aria-label="切换左侧栏"
+              className="no-drag grid h-7 w-7 place-items-center rounded-[7px] text-[var(--color-ink-3)] transition-colors hover:bg-[var(--color-rail)] hover:text-[var(--color-ink)]">
+              <PanelLeft size={14} />
+            </button>
+          </Tip>
           <Tip label={rightCollapsed ? "展开右侧材料面板" : "收起右侧材料面板（给对话腾宽）"}>
             <button onClick={() => setRightCollapsed((v) => !v)} aria-label="切换右侧面板"
               className="no-drag grid h-7 w-7 place-items-center rounded-[7px] text-[var(--color-ink-3)] transition-colors hover:bg-[var(--color-rail)] hover:text-[var(--color-ink)]">
@@ -365,26 +454,68 @@ export function App() {
       </header>
 
       <div className="flex min-h-0 flex-1">
-        {/* left rail */}
-        <aside className="flex w-[228px] shrink-0 flex-col border-r border-[var(--color-line)] bg-white">
+        {/* left rail：收起时为窄轨（展开按钮 + 新建 + 会话首字），给对话与图腾宽 */}
+        {leftCollapsed ? (
+          <div className="flex w-[52px] shrink-0 flex-col items-center gap-1 overflow-y-auto border-r border-[var(--color-line)] py-2">
+            <Tip label="展开左侧会话栏">
+              <button onClick={() => setLeftCollapsed(false)} aria-label="展开左侧栏"
+                className="grid h-8 w-8 place-items-center rounded-[8px] text-[var(--color-ink-3)] transition-colors hover:bg-[var(--color-rail)] hover:text-[var(--color-ink)]">
+                <PanelLeft size={15} />
+              </button>
+            </Tip>
+            <Tip label="新建对话">
+              <button onClick={newSession} aria-label="新建对话"
+                className="grid h-8 w-8 place-items-center rounded-[8px] bg-[var(--color-ink)] text-white transition-opacity hover:opacity-85">
+                <MessageSquarePlus size={14} />
+              </button>
+            </Tip>
+            <div className="my-1.5 h-px w-6 bg-[var(--color-line)]" />
+            {visibleSessions.map((s) => (
+              <Tip key={s.id} label={s.title || "新对话"}>
+                <button onClick={() => { setActiveId(s.id); setLastTurn(s.turns[s.turns.length - 1] ?? null); }}
+                  aria-label={s.title || "新对话"}
+                  className={`grid h-8 w-8 place-items-center rounded-[8px] text-[12px] font-medium transition-colors ${s.id === activeId ? "bg-[var(--color-teal-soft)] text-[var(--color-teal)]" : "text-[var(--color-ink-2)] hover:bg-[var(--color-rail)]"}`}>
+                  {(s.title || "新").slice(0, 1)}
+                </button>
+              </Tip>
+            ))}
+          </div>
+        ) : (
+        <aside className="flex w-[228px] shrink-0 flex-col border-r border-[var(--color-line)]">
           <div className="p-3">
             <button onClick={newSession}
               className="flex w-full items-center justify-center gap-2 rounded-[10px] bg-[var(--color-ink)] px-3 py-2 text-[12.5px] font-medium text-white transition-opacity hover:opacity-90">
               <MessageSquarePlus size={14} /> 新建对话
             </button>
           </div>
+          <div className="px-3 pb-2">
+            <div className="relative">
+              <Search size={12} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-[var(--color-ink-3)]" />
+              <input value={sessionQuery} onChange={(e) => setSessionQuery(e.target.value)}
+                placeholder="搜索会话标题/提问" aria-label="搜索会话"
+                className="w-full rounded-[8px] bg-[var(--color-rail)] py-1.5 pl-8 pr-2.5 text-[12px] outline-none transition-shadow placeholder:text-[var(--color-ink-3)] focus:bg-white focus:shadow-[0_0_0_2px_var(--color-teal-soft)]" />
+            </div>
+          </div>
           <div className="px-4 pb-1 text-[10.5px] font-medium tracking-[0.06em] text-[var(--color-ink-3)]">会话</div>
           <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-2">
-            {sessions.filter((s) => s.title || s.turns.length > 0).length === 0 && (
-              <div className="px-2.5 py-3 text-[12px] leading-relaxed text-[var(--color-ink-3)]">还没有对话</div>
+            {visibleSessions.length === 0 && (
+              <div className="px-2.5 py-3 text-[12px] leading-relaxed text-[var(--color-ink-3)]">
+                {sessionQuery.trim() ? "没有匹配的会话" : "还没有对话"}
+              </div>
             )}
-            {sessions.filter((s) => s.title || s.turns.length > 0 || s.id === activeId).map((s) => (
-              <div key={s.id}
-                className={`group mb-0.5 flex cursor-pointer items-center gap-2 rounded-[8px] px-2.5 py-[7px] text-[12.5px] transition-colors ${s.id === activeId ? "bg-[var(--color-teal-soft)] text-[var(--color-ink)]" : "text-[var(--color-ink-2)] hover:bg-[#f4f4f5]"}`}
-                onClick={() => { setActiveId(s.id); setLastTurn(s.turns[s.turns.length - 1] ?? null); }}>
-                <span className="min-w-0 flex-1 truncate">{s.title || "新对话"}</span>
-                <button className="hidden text-[var(--color-ink-3)] hover:text-[var(--color-danger)] group-hover:inline"
-                  onClick={(e) => { e.stopPropagation(); deleteSession(s.id); }} aria-label="删除会话"><X size={12} /></button>
+            {sessionGroups.map((g) => (
+              <div key={g.label} className="mb-1">
+                <div className="px-2.5 pb-0.5 pt-2 text-[10px] font-medium tracking-[0.06em] text-[var(--color-ink-3)]">{g.label}</div>
+                {g.items.map((s) => (
+                  <div key={s.id}
+                    className={`group mb-0.5 flex cursor-pointer items-center gap-2 rounded-[8px] px-2.5 py-[7px] text-[12.5px] transition-colors ${s.id === activeId ? "bg-white font-medium text-[var(--color-ink)] shadow-[0_1px_2px_rgba(24,24,27,0.05)]" : "text-[var(--color-ink-2)] hover:bg-white/70 hover:text-[var(--color-ink)]"}`}
+                    onClick={() => { setActiveId(s.id); setLastTurn(s.turns[s.turns.length - 1] ?? null); }}>
+                    <span className="min-w-0 flex-1 truncate">{s.title || "新对话"}</span>
+                    <span className="shrink-0 text-[10px] tabular-nums text-[var(--color-ink-3)]">{fmtWhen(s.at)}</span>
+                    <button className="hidden shrink-0 text-[var(--color-ink-3)] hover:text-[var(--color-danger)] group-hover:inline"
+                      onClick={(e) => { e.stopPropagation(); deleteSession(s.id); }} aria-label="删除会话"><X size={12} /></button>
+                  </div>
+                ))}
               </div>
             ))}
           </div>
@@ -431,24 +562,40 @@ export function App() {
             </dl>
           </div>
         </aside>
+        )}
 
         {/* center */}
-        <main className="flex min-w-0 flex-1 flex-col bg-white">
-          <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto px-6 py-6">
+        <main className="relative flex min-w-0 flex-1 flex-col bg-white shadow-[0_0_24px_rgba(24,24,27,0.03)]">
+          <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto px-6 py-6"
+            onScroll={(e) => { const el = e.currentTarget; setShowDown(el.scrollHeight - el.scrollTop - el.clientHeight > 240); }}>
             {(!active || active.turns.length === 0) && !pending ? (
               <Welcome onPick={(q) => ask(q)} disabled={busy} />
             ) : (
-              <div className="mx-auto max-w-[760px] space-y-7 pb-4">
-                {(active?.turns || []).map((t) => <TurnView key={t.id} turn={t} onPick={(v) => ask(v)} onOpenPanel={openPanel} />)}
+              <div className="mx-auto max-w-[860px] space-y-7 pb-4">
+                {(active?.turns || []).map((t) => <TurnView key={t.id} turn={t} onPick={(v) => ask(v)} onOpenPanel={openPanel} onSelect={(tt) => setLastTurn(tt)} />)}
                 {pending && <PendingTurn text={pending.text} />}
               </div>
             )}
           </div>
 
+          {showDown && (
+            <button onClick={() => { const el = scrollRef.current; el?.scrollTo({ top: el.scrollHeight, behavior: "smooth" }); }}
+              aria-label="回到底部" title="回到底部"
+              className="absolute bottom-[132px] right-5 z-10 grid h-8 w-8 place-items-center rounded-full border border-[var(--color-line)] bg-white text-[var(--color-ink-2)] shadow-[0_2px_10px_rgba(24,24,27,0.1)] transition-colors hover:text-[var(--color-teal)]">
+              <ArrowDown size={14} />
+            </button>
+          )}
+
           {/* composer */}
           <div className="shrink-0 px-6 pb-4 pt-1">
-            <div className="mx-auto max-w-[760px]">
-              <div className="flex items-end gap-2 rounded-[16px] border border-[var(--color-line-strong)] bg-white p-2 shadow-[0_2px_10px_rgba(24,24,27,0.04)] focus-within:border-[#c7d2fe] focus-within:shadow-[0_2px_14px_rgba(79,70,229,0.08)]">
+            <div className="mx-auto max-w-[860px]">
+              <div className="flex items-end gap-2 rounded-[16px] border border-[var(--color-line-strong)] bg-white p-2 shadow-[0_2px_10px_rgba(24,24,27,0.04)] transition-shadow focus-within:border-[var(--color-teal-line)] focus-within:shadow-[0_2px_14px_rgba(79,70,229,0.08)]">
+                <input ref={fileInputRef} type="file" accept=".pdf,.csv,.txt,.xlsx" className="hidden"
+                  onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void ingestFile(f); }} />
+                <button onClick={() => fileInputRef.current?.click()} aria-label="附加文件（PDF 入库 / 光谱 CSV）" title="附加 PDF（自动抽取入库）或光谱 CSV/TXT/XLSX（也可直接拖入窗口）"
+                  className="grid h-9 w-9 shrink-0 place-items-center rounded-[10px] text-[var(--color-ink-3)] transition-colors hover:bg-[var(--color-rail)] hover:text-[var(--color-ink)]">
+                  <Paperclip size={15} />
+                </button>
                 <textarea ref={inputRef} value={question}
                   onChange={(e) => setQuestion(e.target.value)}
                   onKeyDown={(e) => {
@@ -466,7 +613,7 @@ export function App() {
                 </button>
               </div>
               <div className="mt-2 flex items-center justify-between px-1 text-[10.5px] text-[var(--color-ink-3)]">
-                <span>Enter 发送 · Shift+Enter 换行 · 拖入 PDF 入库</span>
+                <span>Enter 发送 · Shift+Enter 换行 · 拖入或点回形针附加 PDF/光谱 · 点任意一轮钉到右栏</span>
                 <span>{model || "未选模型"} · Trae 积分</span>
               </div>
             </div>
@@ -513,34 +660,27 @@ export function App() {
 
         {/* right material panel */}
         {rightCollapsed ? (
-          <div className="flex w-[36px] shrink-0 flex-col items-center border-l border-[var(--color-line)] bg-white py-2">
+          <div className="flex w-[36px] shrink-0 flex-col items-center border-l border-[var(--color-line)] py-2">
             <Tip label="展开右侧材料面板">
               <button onClick={() => setRightCollapsed(false)} aria-label="展开右侧面板"
                 className="grid h-7 w-7 place-items-center rounded-[7px] text-[var(--color-ink-3)] transition-colors hover:bg-[var(--color-rail)] hover:text-[var(--color-ink)]">
                 <PanelRight size={14} />
               </button>
             </Tip>
+            <span className="mt-3 text-[10px] font-medium tracking-[0.24em] text-[var(--color-ink-3)] [writing-mode:vertical-rl]">{PANEL_LABEL[panel]}</span>
           </div>
         ) : (
-        <aside style={{ width: rightW }} className="flex shrink-0 flex-col bg-white">
+        <aside style={{ width: rightW }} className="flex shrink-0 flex-col">
           <Tabs value={panel} onValueChange={(v) => openPanel(v as PanelId)} className="flex min-h-0 flex-1 flex-col">
             <TabsList className="h-12 shrink-0 flex-nowrap items-end overflow-x-auto pt-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" aria-label="材料面板页签">
-              {([
-                ["results", "结果"],
-                ["evidence", "证据"],
-                ["plots", "图表"],
-                ["catalog", "样品"],
-                ["analysis", "分析"],
-                ["kb", "知识库"],
-                ["models", "模型"],
-                ["data", "数据"],
-                ["structure", "结构"],
-                ["spectra", "光谱"],
-                ["literature", "文献"],
-                ["notebook", "批次"],
-                ["plugins", "插件"],
-              ] as const).map(([id, label]) => (
-                <TabsTrigger key={id} value={id}>{label}</TabsTrigger>
+              {PANEL_GROUPS.map((g, gi) => (
+                <Fragment key={g.label}>
+                  {gi > 0 && <span className="mx-1.5 mb-2.5 h-4 w-px shrink-0 self-center bg-[var(--color-line)]" aria-hidden="true" />}
+                  <span className="shrink-0 px-1 pb-3 pt-3 text-[9.5px] font-semibold uppercase tracking-[0.08em] text-[var(--color-ink-3)]">{g.label}</span>
+                  {g.tabs.map(([id, label]) => (
+                    <TabsTrigger key={id} value={id}>{label}</TabsTrigger>
+                  ))}
+                </Fragment>
               ))}
             </TabsList>
             <TabsContent value="results"><ResultsPanel turn={lastTurn} /></TabsContent>
@@ -549,7 +689,7 @@ export function App() {
             <TabsContent value="catalog"><CatalogPanel showToast={showToast} /></TabsContent>
             <TabsContent value="analysis"><AnalysisPanel showToast={showToast} /></TabsContent>
             <TabsContent value="kb">
-              <KbPanel kbStats={kbStats} onRefresh={() => api.kbStats().then(setKbStats).catch(() => {})} showToast={showToast} />
+              <KbPanel kbStats={kbStats} onRefresh={() => api.kbStats().then(setKbStats).catch((e) => showToast(`知识库统计刷新失败：${String(e?.message || e)}`, "error"))} showToast={showToast} />
             </TabsContent>
             <TabsContent value="models">
               <ModelsPanel status={status} target={inverseTarget} setTarget={setInverseTarget} onDone={(turn) => {

@@ -12,6 +12,10 @@ async function request<T = Json>(path: string, init?: RequestInit): Promise<T> {
 export const api = {
   health: () => request("/api/health"),
   status: () => request("/api/status"),
+  sessionsGet: () => request("/api/sessions"),
+  sessionsSave: (sessions: Json[]) =>
+    request("/api/sessions", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ sessions }) }),
   plugins: () => request("/api/plugins"),
   skills: () => request("/api/skills"),
   skill: (name: string) => request(`/api/skill?name=${encodeURIComponent(name)}`),

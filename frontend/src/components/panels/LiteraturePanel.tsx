@@ -10,7 +10,7 @@ export function LiteraturePanel({ files, plugins, showToast }: { files: any[]; p
   const [res, setRes] = useState<any>(null);
   const [list, setList] = useState<any[]>([]);
   const [busy, setBusy] = useState(false);
-  useEffect(() => { api.litList().then((r) => setList(r.items || [])).catch(() => {}); }, []);
+  useEffect(() => { api.litList().then((r) => setList(r.items || [])).catch((e) => showToast(`已保存抽取列表读取失败：${String(e?.message || e)}`)); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const run = async (p: string, llm = false) => {
     setBusy(true);
     try {

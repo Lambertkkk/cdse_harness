@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useState } from "react";
-import { AlertTriangle, Download } from "lucide-react";
+import { AlertTriangle, Box, Download, Maximize2 } from "lucide-react";
+import { Dialog, DialogContent } from "./ui/Dialog";
 import type { PanelId, ToolRun, Turn } from "../lib/types";
 import { Card, Row, SourceChip, plotDownloads } from "./shared";
 import { ZoomableImage, plotAssetUrl } from "./ImageZoom";
@@ -8,7 +9,10 @@ const MoleculeViewer = lazy(() =>
   import("./MoleculeViewer").then((m) => ({ default: m.MoleculeViewer })));
 
 /** 配体 3D：按需拉取坐标，展示球棍模型 + 表面摆放。 */
-export function Ligand3D({ smiles, headgroup }: { smiles?: string; headgroup?: string }) {
+export function Ligand3D({ smiles, headgroup, autoLoad = true }: { smiles?: string; headgroup?: string; autoLoad?: boolean }) {
+  // 对话内默认不自动加载（历史轮次会一起发请求）；右栏卡片 autoLoad 默认开
+  const [started, setStarted] = useState(autoLoad);
+  const [fsOpen, setFsOpen] = useState(false);
   const [mode, setMode] = useState<"ligand" | "surface">("ligand");
   const [data, setData] = useState<any>(null);
   const [busy, setBusy] = useState(false);
@@ -20,7 +24,7 @@ export function Ligand3D({ smiles, headgroup }: { smiles?: string; headgroup?: s
   const [shellMat, setShellMat] = useState("ZnS");
 
   useEffect(() => {
-    if (!smiles) return;
+    if (!smiles || !started) return;
     setBusy(true); setErr(null); setData(null);
     const url = mode === "ligand"
       ? `/api/struct/ligand3d?smiles=${encodeURIComponent(smiles)}`
@@ -29,7 +33,7 @@ export function Ligand3D({ smiles, headgroup }: { smiles?: string; headgroup?: s
       .then((d) => { if (d.ok) setData(d); else setErr(d.error || "3D 生成失败"); })
       .catch((e) => setErr(String(e?.message || e)))
       .finally(() => setBusy(false));
-  }, [smiles, headgroup, mode, nLig, tilt, radius, shell, shellMat]);
+  }, [smiles, headgroup, mode, nLig, tilt, radius, shell, shellMat, started]);
 
   if (!smiles) return null;
   return (
@@ -44,8 +48,20 @@ export function Ligand3D({ smiles, headgroup }: { smiles?: string; headgroup?: s
           </button>
         ))}
         {data?.method && <span className="ml-auto text-[9.5px] text-[var(--color-ink-3)]">{data.method}</span>}
+        {data && !busy && (
+          <button onClick={() => setFsOpen(true)} title="放大查看 3D"
+            className="ml-1 inline-flex shrink-0 items-center gap-1 rounded-[7px] border border-[var(--color-line-strong)] px-2 py-1 text-[11px] text-[var(--color-ink-2)] transition-colors hover:border-[var(--color-teal)] hover:text-[var(--color-teal)]">
+            <Maximize2 size={11} /> 放大
+          </button>
+        )}
       </div>
-      {mode === "surface" && (
+      {!started ? (
+        <button onClick={() => setStarted(true)}
+          className="grid w-full place-items-center gap-1.5 rounded-[10px] border border-dashed border-[var(--color-line-strong)] bg-[var(--color-rail)]/60 py-7 text-[11.5px] text-[var(--color-ink-2)] transition-colors hover:border-[var(--color-teal)] hover:text-[var(--color-teal)]">
+          <Box size={16} /> 加载 3D 模型（RDKit 构象/表面摆放）
+        </button>
+      ) : null}
+      {started && mode === "surface" && (
         <div className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[10.5px] text-[var(--color-ink-3)]">
           <label className="flex items-center gap-1.5">
             配体数
@@ -103,11 +119,22 @@ export function Ligand3D({ smiles, headgroup }: { smiles?: string; headgroup?: s
           )}
         </>
       )}
+      <Dialog open={fsOpen} onOpenChange={setFsOpen}>
+        {fsOpen && data && (
+          <DialogContent title={mode === "surface" ? "表面包覆（放大）" : "配体 3D（放大）"} description={data.method || undefined} width="min(980px, 94vw)">
+            <Suspense fallback={<div className="grid place-items-center rounded-[10px] border border-[var(--color-line)] bg-[var(--color-rail)] text-[11px] text-[var(--color-ink-3)]" style={{ height: 520 }}>加载 3D 引擎…</div>}>
+              <MoleculeViewer atoms={data.atoms} bonds={data.bonds} core={data.core} shell={data.shell} height={520} />
+            </Suspense>
+            {data.warning && <p className="m-0 mt-2 text-[10.5px] leading-relaxed text-[var(--color-amber)]">{data.warning}</p>}
+            <p className="m-0 mt-1 text-[10.5px] text-[var(--color-ink-3)]">拖拽旋转 · 滚轮缩放 · 本图为 RDKit 构象/几何摆放，非 DFT 结合能结论。</p>
+          </DialogContent>
+        )}
+      </Dialog>
     </div>
   );
 }
 
-export function LigandResult({ r }: { r: any }) {
+export function LigandResult({ r, inline }: { r: any; inline?: boolean }) {
   const d = r.descriptor || {}; const c = r.compatibility || {};
   return (
     <Card title={d.chinese_name || d.canonical || "配体分析"} right={<SourceChip s="heuristic_screening" />}>
@@ -142,7 +169,7 @@ export function LigandResult({ r }: { r: any }) {
         <a key={`d${i}`} href={`https://doi.org/${e.doi}`} target="_blank" rel="noreferrer"
           className="mono block truncate text-[10.5px] text-[var(--color-teal)] hover:underline">{e.doi}</a>
       ))}
-      <Ligand3D smiles={d.smiles} headgroup={d.headgroup} />
+      <Ligand3D smiles={d.smiles} headgroup={d.headgroup} autoLoad={!inline} />
     </Card>
   );
 }
@@ -418,10 +445,12 @@ export function InlineArtifacts({ turn, onOpenPanel }: { turn: Turn; onOpenPanel
   const plots = turn.tools.filter((t) => t.ok !== false && (t.result?.files?.png || t.result?.files?.svg || t.result?.files?.overlay));
   const models = turn.tools.filter((t) => t.ok !== false && !t.result?.error
     && (/^model_(train|auto)$/.test(t.name) || /^model_(predict|suggest)$/.test(t.name)));
-  if (!plots.length && !models.length) return null;
+  const ligands = turn.tools.filter((t) => t.ok !== false && /analyze_ligand|ligand_card/.test(t.name) && t.result?.descriptor?.smiles);
+  if (!plots.length && !models.length && !ligands.length) return null;
   return (
     <div className="space-y-2.5">
       {plots.map((t) => <PlotToolCard key={`p-${t.id}`} t={t} onOpenPanel={onOpenPanel} />)}
+      {ligands.map((t) => <LigandResult key={`l-${t.id}`} r={t.result || {}} inline />)}
       {models.map((t) => (
         <div key={`m-${t.id}`}>
           {/^model_(train|auto)$/.test(t.name)

@@ -1,4 +1,4 @@
-import { defineConfig } from "vite";
+import { defineConfig } from "vitest/config";
 import react from "@vitejs/plugin-react";
 import tailwind from "@tailwindcss/vite";
 import { fileURLToPath } from "node:url";
@@ -14,6 +14,10 @@ export default defineConfig({
     },
   },
   publicDir: "build",   // build/icon*.png 随构建复制到 dist，供 favicon 使用
+  test: {
+    environment: "node",
+    include: ["frontend/src/**/*.test.{ts,tsx}"],
+  },
   server: { port: 5183, strictPort: true },
   build: {
     target: "chrome120",

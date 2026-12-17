@@ -2,10 +2,9 @@ import { useEffect, useState } from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { Download, Maximize2, X, ZoomIn, ZoomOut } from "lucide-react";
 import { cn } from "../lib/cn";
+import { ZOOM_STEPS, toggleZoomStep, zoomInStep, zoomOutStep } from "../lib/zoom";
 
 export type ImageDownload = { label: string; href: string };
-
-const ZOOM_STEPS = [1, 1.5, 2, 2.5, 3, 4];
 
 /** 图产物统一走后端 /api/plots/file（白名单 data/plots），避免前端拼绝对路径。 */
 export function plotAssetUrl(p?: string | null): string {
@@ -32,9 +31,9 @@ export function ZoomableImage({
 
   useEffect(() => { if (open) setStep(0); }, [open, src]);
 
-  const zoomIn = () => setStep((s) => Math.min(ZOOM_STEPS.length - 1, s + 1));
-  const zoomOut = () => setStep((s) => Math.max(0, s - 1));
-  const toggleZoom = () => setStep((s) => (s === 0 ? 3 : 0)); // 1× ↔ 2.5×
+  const zoomIn = () => setStep((s) => zoomInStep(s));
+  const zoomOut = () => setStep((s) => zoomOutStep(s));
+  const toggleZoom = () => setStep((s) => toggleZoomStep(s)); // 1× ↔ 2.5×
 
   return (
     <>

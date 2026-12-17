@@ -59,9 +59,13 @@ export function PendingTurn({ text }: { text: string }) {
   );
 }
 
-export function TurnView({ turn, onPick, onOpenPanel }: { turn: Turn; onPick?: (v: string) => void; onOpenPanel?: (p: PanelId) => void }) {
+export function TurnView({ turn, onPick, onOpenPanel, onSelect }: {
+  turn: Turn; onPick?: (v: string) => void; onOpenPanel?: (p: PanelId) => void;
+  /** 点击任意一轮 → 把该轮钉到右栏「结果/证据」页（不再只认最后一轮） */
+  onSelect?: (t: Turn) => void;
+}) {
   return (
-    <div className="space-y-2.5">
+    <div className="space-y-2.5" onClick={() => onSelect?.(turn)} title="点击本轮：把结果钉到右侧面板">
       <div className="flex justify-end">
         <div className="max-w-[82%] rounded-[16px] rounded-br-[4px] bg-[#f4f4f5] px-3.5 py-2 text-[13px] text-[var(--color-ink)]">{turn.question}</div>
       </div>
@@ -248,7 +252,7 @@ function DeliverableCard({ d, onOpenPanel }: { d: Deliverable; onOpenPanel?: (p:
           return (
             <div key={i}>
               <div className="mb-1 flex items-center gap-2">
-                <span className="text-[10.5px] font-medium uppercase tracking-wide text-[var(--color-ink-3)]">{s.title}</span>
+                <span className="text-[10.5px] font-semibold uppercase tracking-[0.08em] text-[var(--color-ink-2)]">{s.title}</span>
                 <SourceChip s="plot_artifact" />
                 {onOpenPanel && (
                   <button onClick={() => onOpenPanel("plots")} className="ml-auto rounded-[6px] px-1.5 py-0.5 text-[10.5px] text-[var(--color-teal)] transition-colors hover:bg-[var(--color-teal-soft)]">
@@ -263,12 +267,12 @@ function DeliverableCard({ d, onOpenPanel }: { d: Deliverable; onOpenPanel?: (p:
         if (s.type === "kv") {
           return (
             <div key={i}>
-              <div className="mb-1 text-[10.5px] font-medium uppercase tracking-wide text-[var(--color-ink-3)]">{s.title}</div>
-              <dl className="grid grid-cols-2 gap-x-4 gap-y-1 rounded-[10px] border border-[var(--color-line)] bg-white px-3 py-2 text-[12px]">
+              <div className="mb-1 text-[10.5px] font-semibold uppercase tracking-[0.08em] text-[var(--color-ink-2)]">{s.title}</div>
+              <dl className="grid grid-cols-2 gap-x-4 gap-y-1 rounded-[10px] bg-[var(--color-rail)]/60 px-3 py-2 text-[12px]">
                 {(s.items || []).map((it: any, j: number) => (
                   <div key={j} className="flex items-baseline justify-between gap-2 border-b border-dashed border-[var(--color-line)] pb-1 last:border-0">
                     <dt className="shrink-0 text-[var(--color-ink-3)]">{it[0]}</dt>
-                    <dd className="m-0 text-right font-medium tabular-nums text-[var(--color-ink)]">{it[1]}</dd>
+                    <dd className="m-0 min-w-0 truncate text-right font-medium tabular-nums text-[var(--color-ink)]" title={String(it[1])}>{it[1]}</dd>
                   </div>
                 ))}
               </dl>
@@ -276,23 +280,25 @@ function DeliverableCard({ d, onOpenPanel }: { d: Deliverable; onOpenPanel?: (p:
           );
         }
         if (s.type === "table") {
+          const isNum = (v: any) => { const t = String(v ?? "").trim(); return t === "—" || /^-?[\d][\d,]*(\.\d+)?\s*(%|nm|°C|s|Å)?$/.test(t); };
+          const numericCols = (s.columns || []).map((_, j) => (s.rows || []).length > 0 && (s.rows || []).every((r) => isNum(r[j])));
           return (
             <div key={i}>
-              <div className="mb-1 text-[10.5px] font-medium uppercase tracking-wide text-[var(--color-ink-3)]">{s.title}</div>
+              <div className="mb-1.5 text-[10.5px] font-semibold uppercase tracking-[0.08em] text-[var(--color-ink-2)]">{s.title}</div>
               <div className="overflow-x-auto rounded-[10px] border border-[var(--color-line)] bg-white">
                 <table className="w-full border-collapse text-[11.5px]">
                   <thead>
-                    <tr className="bg-[var(--color-rail)]">
+                    <tr className="border-b border-[var(--color-line)] bg-[var(--color-rail)]/70">
                       {(s.columns || []).map((c, j) => (
-                        <th key={j} className="whitespace-nowrap px-2 py-1.5 text-left font-medium text-[var(--color-ink-2)]">{c}</th>
+                        <th key={j} className={`whitespace-nowrap px-2.5 py-1.5 font-semibold text-[var(--color-ink-2)] ${numericCols[j] ? "text-right" : "text-left"}`}>{c}</th>
                       ))}
                     </tr>
                   </thead>
                   <tbody>
                     {(s.rows || []).map((r, j) => (
-                      <tr key={j} className={j === 0 ? "bg-[var(--color-teal-soft)]/40" : ""}>
+                      <tr key={j} className={`border-b border-[var(--color-line)]/70 last:border-0 ${j === 0 ? "bg-[var(--color-teal-soft)]/40" : ""}`}>
                         {r.map((c, k) => (
-                          <td key={k} className="whitespace-nowrap px-2 py-1 tabular-nums text-[var(--color-ink)]">{c}</td>
+                          <td key={k} title={String(c)} className={`whitespace-nowrap px-2.5 py-1.5 tabular-nums text-[var(--color-ink)] ${numericCols[k] ? "text-right" : "text-left"}`}>{c}</td>
                         ))}
                       </tr>
                     ))}
@@ -307,7 +313,7 @@ function DeliverableCard({ d, onOpenPanel }: { d: Deliverable; onOpenPanel?: (p:
           const warn = s.tone === "warn";
           return (
             <div key={i}>
-              <div className="mb-1 text-[10.5px] font-medium uppercase tracking-wide text-[var(--color-ink-3)]">{s.title}</div>
+              <div className="mb-1 text-[10.5px] font-semibold uppercase tracking-[0.08em] text-[var(--color-ink-2)]">{s.title}</div>
               <ul className="m-0 space-y-1 pl-0 text-[11.5px] leading-relaxed text-[var(--color-ink-2)]">
                 {(s.items || []).map((it: string, j: number) => (
                   <li key={j} className="flex gap-2">
@@ -323,7 +329,7 @@ function DeliverableCard({ d, onOpenPanel }: { d: Deliverable; onOpenPanel?: (p:
         }
         return (
           <div key={i}>
-            <div className="mb-1 text-[10.5px] font-medium uppercase tracking-wide text-[var(--color-ink-3)]">{s.title}</div>
+            <div className="mb-1 text-[10.5px] font-semibold uppercase tracking-[0.08em] text-[var(--color-ink-2)]">{s.title}</div>
             <p className="m-0 text-[11.5px] leading-relaxed text-[var(--color-ink-2)]">{s.text}</p>
           </div>
         );
@@ -384,10 +390,10 @@ function TaskCard({ t, onPick, onOpenPanel }: { t: TaskResult; onPick?: (v: stri
   const d = t.deliverable;
   if (!d) return null;
   return (
-    <div className="rounded-[12px] border border-[var(--color-line-strong)] bg-[var(--color-panel)] p-3.5">
-      <div className="mb-3 flex items-baseline gap-2">
-        <span className="shrink-0 text-[10.5px] font-medium text-[var(--color-ink-3)]">{t.task_name}</span>
-        <h3 className="m-0 text-[14.5px] font-semibold text-[var(--color-ink)]">{d.title}</h3>
+    <div className="rounded-[14px] border border-[var(--color-line)] bg-white p-4 shadow-[0_1px_3px_rgba(24,24,27,0.05)]">
+      <div className="mb-3.5 flex items-center gap-2.5">
+        <span className="shrink-0 rounded-[6px] bg-[var(--color-teal-soft)] px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.06em] text-[var(--color-teal)]">{t.task_name}</span>
+        <h3 className="m-0 text-[14.5px] font-semibold tracking-[-0.01em] text-[var(--color-ink)]">{d.title}</h3>
       </div>
       <DeliverableCard d={d} onOpenPanel={onOpenPanel} />
     </div>

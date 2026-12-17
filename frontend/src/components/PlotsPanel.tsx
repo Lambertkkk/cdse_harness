@@ -31,7 +31,7 @@ export function PlotsPanel({ showToast }: { showToast: (m: string) => void }) {
   const [dataPath, setDataPath] = useState("");
 
   const load = () => {
-    api.plots().then((r) => setItems(r.items || [])).catch(() => {});
+    api.plots().then((r) => setItems(r.items || [])).catch((e) => showToast(`图库读取失败：${String(e?.message || e)}`));
   };
   useEffect(() => { load(); }, []);
 

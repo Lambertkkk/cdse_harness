@@ -18,7 +18,7 @@ export function ModelingPanel({ showToast, onDone }: { showToast: (m: string) =>
   const [busy, setBusy] = useState("");
   const [err, setErr] = useState<string | null>(null);
 
-  const reloadModels = () => api.mlModels().then((r) => setModels(r.models || [])).catch(() => {});
+  const reloadModels = () => api.mlModels().then((r) => setModels(r.models || [])).catch((e) => showToast(`模型列表读取失败：${String(e?.message || e)}`));
   useEffect(() => {
     api.dataFiles().then((r) => {
       const list = (r.files || []).filter((f: any) => /\.(csv|xlsx|tsv|txt)$/i.test(f.name));
@@ -30,7 +30,7 @@ export function ModelingPanel({ showToast, onDone }: { showToast: (m: string) =>
         || pool.find((f: any) => !/vocab|template|candidate/i.test(f.name))
         || list[0];
       if (preferred) setSel(preferred.path);
-    }).catch(() => {});
+    }).catch((e) => showToast(`数据文件列表读取失败：${String(e?.message || e)}`));
     reloadModels();
   }, []);
 
