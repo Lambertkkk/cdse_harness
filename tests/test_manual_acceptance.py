@@ -171,16 +171,23 @@ class TestReasoningVisibility(unittest.TestCase):
         """思维链可见性：reasoning_content 与工具调用都进入事件流（前端时间线数据源）。"""
         from cdse_harness.service import HarnessService
         svc = HarnessService()
-        calls = [
-            {"choices": [{"message": {
-                "content": "我先查一下知识库确认头基。",
-                "reasoning_content": "需要比较羧酸与胺头基在 COC 中的结合。",
-                "tool_calls": [{"id": "c1", "function": {"name": "kb_search",
-                                "arguments": '{"query": "CdSe ligand exchange"}'}}],
-            }}]},
-            {"choices": [{"message": {"content": "最终回答"}}]},
+        steps = [
+            {"content": "我先查一下知识库确认头基。",
+             "reasoning_content": "需要比较羧酸与胺头基在 COC 中的结合。",
+             "tool_calls": [{"id": "c1", "type": "function", "function": {"name": "kb_search",
+                            "arguments": '{"query": "CdSe ligand exchange"}'}}]},
+            {"content": "最终回答"},
         ]
-        svc._call_llm = lambda cfg, messages, tools: calls.pop(0)  # noqa: SLF001  测试替身
+
+        def fake_stream(cfg, messages, tools, events, on_event):  # 测试替身：模拟逐 token emit
+            item = steps.pop(0)
+            if item.get("reasoning_content"):
+                svc._emit(events, "reasoning_delta", on_event=on_event, delta=item["reasoning_content"])  # noqa: SLF001
+            if item.get("content"):
+                svc._emit(events, "message_delta", on_event=on_event, channel="text", delta=item["content"])  # noqa: SLF001
+            return {"choices": [{"message": item}]}
+
+        svc._call_llm_stream = fake_stream  # noqa: SLF001
         events = []
         r = svc._run_llm("配体交换要注意什么", {"model": "test-model"}, [], 0, on_event=events.append)  # noqa: SLF001
         types = [e["type"] for e in events]
@@ -189,6 +196,53 @@ class TestReasoningVisibility(unittest.TestCase):
         self.assertIn("tool_call_end", types)
         self.assertEqual(r["answer"], "最终回答")
         self.assertTrue(any("羧酸" in str(e.get("delta") or "") for e in events if e["type"] == "reasoning_delta"))
+        # 流式已 emit 过的内容不重复 emit（最终答案的 message_delta 只出现一次）
+        final_deltas = [e for e in events if e["type"] == "message_delta" and e.get("delta") == "最终回答"]
+        self.assertEqual(len(final_deltas), 1)
+
+    def test_llm_stream_assembles_tool_call_deltas(self):
+        """_call_llm_stream 真实解析 SSE：reasoning/content/tool_calls 分片拼装正确。"""
+        import json as _json
+        from unittest import mock as _mock
+        from cdse_harness.service import HarnessService
+
+        class _Headers:
+            def get_content_type(self):
+                return "text/event-stream"
+
+        class _Resp:
+            headers = _Headers()
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *a):
+                return False
+
+            def __iter__(self):
+                frames = [
+                    {"choices": [{"delta": {"reasoning_content": "先查"}}]},
+                    {"choices": [{"delta": {"content": "好的"}}]},
+                    {"choices": [{"delta": {"tool_calls": [
+                        {"index": 0, "id": "c9", "function": {"name": "kb_sear", "arguments": ""}}]}}]},
+                    {"choices": [{"delta": {"tool_calls": [
+                        {"index": 0, "function": {"name": "ch", "arguments": '{"query": "x"}'}}]}}]},
+                ]
+                for f in frames:
+                    yield f"data: {_json.dumps(f)}\n\n".encode()
+                yield b"data: [DONE]\n\n"
+
+        svc = HarnessService()
+        events = []
+        cfg = {"model": "m", "base_url": "http://127.0.0.1:9/v1", "api_key": "t"}
+        with _mock.patch("cdse_harness.service.urllib.request.urlopen", return_value=_Resp()):
+            data = svc._call_llm_stream(cfg, [], [], events, events.append)  # noqa: SLF001
+        msg = data["choices"][0]["message"]
+        self.assertEqual(msg["reasoning_content"], "先查")
+        self.assertEqual(msg["content"], "好的")
+        self.assertEqual(msg["tool_calls"][0]["function"]["name"], "kb_search")
+        self.assertIn('"x"', msg["tool_calls"][0]["function"]["arguments"])
+        self.assertIn("reasoning_delta", [e["type"] for e in events])
 
 
 class TestOptionalSlotDoesNotBlock(unittest.TestCase):

@@ -140,6 +140,15 @@ export function App() {
     return () => { alive = false; };
   }, []);
 
+  // 后端版本探针：旧进程（无 chat_stream_1）顶着 8777 时流式/思维链不可用，明确提示重启服务
+  useEffect(() => {
+    api.health().then((h: any) => {
+      if (!Array.isArray(h.features) || !h.features.includes("chat_stream_1")) {
+        showToast("本地服务是旧版本：流式输出与思维链不可用。请完全退出应用并重启后端（python -m cdse_harness.server 8777）后再试。", "error");
+      }
+    }).catch(() => {});
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
   useEffect(() => {
     api.status().then(setStatus).catch((e) => showToast(`后端状态读取失败：${String(e?.message || e)}（请确认本地服务已启动）`, "error"));
     api.kbStats().then(setKbStats).catch((e) => showToast(`知识库统计读取失败：${String(e?.message || e)}`, "error"));

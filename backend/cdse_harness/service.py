@@ -11,6 +11,7 @@ import os
 import pathlib
 import re
 import time
+import urllib.error
 import urllib.request
 import uuid
 
@@ -1152,6 +1153,86 @@ class HarnessService:
         return json.dumps(res, ensure_ascii=False, indent=2)
 
     # ---------------- LLM tool loop (OpenAI compatible) ----------------
+    def _call_llm_stream(self, cfg, messages, tools, events, on_event):
+        """流式 LLM 调用：逐 token 解析 SSE 增量并即时 emit（reasoning/message/tool_calls）。
+
+        返回组装后的完整响应 dict（与 _call_llm 同形状）；桥接以 400/404/422 拒绝 stream 参数时
+        返回 None 表示走了参数拒绝、尚未真正推理，调用方回退普通整包请求（不重复计费）。
+        响应非 event-stream（如桥接忽略 stream 返回整包 JSON）时按整包解析。
+        """
+        body = {"model": cfg["model"], "messages": messages, "tools": tools, "temperature": 0.1, "stream": True}
+        req = urllib.request.Request(cfg["base_url"].rstrip("/") + "/chat/completions",
+                                     data=json.dumps(body).encode("utf-8"),
+                                     headers={"Content-Type": "application/json",
+                                              "Authorization": f"Bearer {cfg['api_key']}"})
+        try:
+            resp = urllib.request.urlopen(req, timeout=180)
+        except urllib.error.HTTPError as exc:
+            if exc.code in (400, 404, 422):
+                return None
+            raise
+        with resp:
+            ctype = ""
+            try:
+                ctype = resp.headers.get_content_type()
+            except Exception:  # noqa: BLE001
+                ctype = ""
+            if ctype != "text/event-stream":
+                # 桥接忽略 stream 返回整包 JSON：整段文本补发一次增量事件（保持流式语义不丢内容）
+                data = json.loads(resp.read().decode("utf-8"))
+                try:
+                    msg0 = (data.get("choices") or [{}])[0].get("message") or {}
+                except Exception:  # noqa: BLE001
+                    msg0 = {}
+                rc0 = msg0.get("reasoning_content") or msg0.get("reasoning")
+                if rc0:
+                    self._emit(events, "reasoning_delta", on_event=on_event, delta=str(rc0))
+                if msg0.get("content"):
+                    self._emit(events, "message_delta", on_event=on_event, channel="text", delta=str(msg0["content"]))
+                return data
+            content_parts: list[str] = []
+            reasoning_parts: list[str] = []
+            tool_acc: dict[int, dict] = {}
+            for raw in resp:
+                line = raw.decode("utf-8", "ignore").strip() if isinstance(raw, bytes) else str(raw).strip()
+                if not line.startswith("data:"):
+                    continue
+                payload = line[5:].strip()
+                if payload == "[DONE]":
+                    break
+                try:
+                    obj = json.loads(payload)
+                except json.JSONDecodeError:
+                    continue
+                choices = obj.get("choices") or []
+                if not choices:
+                    continue
+                delta = choices[0].get("delta") or {}
+                rc = delta.get("reasoning_content") or delta.get("reasoning")
+                if rc:
+                    reasoning_parts.append(str(rc))
+                    self._emit(events, "reasoning_delta", on_event=on_event, delta=str(rc))
+                if delta.get("content"):
+                    content_parts.append(str(delta["content"]))
+                    self._emit(events, "message_delta", on_event=on_event, channel="text", delta=str(delta["content"]))
+                for tc in delta.get("tool_calls") or []:
+                    slot = tool_acc.setdefault(int(tc.get("index") or 0),
+                                                {"id": "", "type": "function",
+                                                 "function": {"name": "", "arguments": ""}})
+                    if tc.get("id"):
+                        slot["id"] = tc["id"]
+                    fn = tc.get("function") or {}
+                    if fn.get("name"):
+                        slot["function"]["name"] += fn["name"]
+                    if fn.get("arguments"):
+                        slot["function"]["arguments"] += fn["arguments"]
+            message: dict[str, any] = {"content": "".join(content_parts) or None}
+            if reasoning_parts:
+                message["reasoning_content"] = "".join(reasoning_parts)
+            if tool_acc:
+                message["tool_calls"] = [tool_acc[k] for k in sorted(tool_acc)]
+            return {"choices": [{"message": message}]}
+
     def _call_llm(self, cfg, messages, tools):
         body = {"model": cfg["model"], "messages": messages, "tools": tools, "temperature": 0.1}
         req = urllib.request.Request(cfg["base_url"].rstrip("/") + "/chat/completions",
@@ -1197,16 +1278,26 @@ class HarnessService:
         tools = self.agent.registry.spec()
         tool_results = []
         for _ in range(max_steps):
-            data = self._call_llm(cfg, messages, tools)
+            streamed = False
+            if on_event is not None:
+                data = self._call_llm_stream(cfg, messages, tools, events, on_event)
+                if data is None:  # 桥接拒绝 stream 参数且未真正推理 -> 回退整包（不重复计费）
+                    data = self._call_llm(cfg, messages, tools)
+                else:
+                    streamed = True
+            else:
+                data = self._call_llm(cfg, messages, tools)
             msg = data["choices"][0]["message"]
             messages.append(msg)
             calls = msg.get("tool_calls") or []
             # 思维链可见性：模型返回的 reasoning_content（如有）原样透出事件流，前端折叠呈现；不合成、不改写。
-            reasoning = msg.get("reasoning_content") or msg.get("reasoning")
-            if reasoning:
-                self._emit(events, "reasoning_delta", on_event=on_event, delta=str(reasoning))
-            if msg.get("content"):
-                self._emit(events, "message_delta", on_event=on_event, channel="text", delta=msg["content"])
+            # 流式路径已在 _call_llm_stream 内逐 token emit，这里跳过避免重复。
+            if not streamed:
+                reasoning = msg.get("reasoning_content") or msg.get("reasoning")
+                if reasoning:
+                    self._emit(events, "reasoning_delta", on_event=on_event, delta=str(reasoning))
+                if msg.get("content"):
+                    self._emit(events, "message_delta", on_event=on_event, channel="text", delta=msg["content"])
             if not calls:
                 answer = msg.get("content") or ""
                 self._emit(events, "turn_end", on_event=on_event, reason="completed", mode="llm")
@@ -1284,7 +1375,9 @@ class HarnessService:
             "问最优配方先锁定评价口径（峰位/FWHM/膜绝对PLQY/保持率/D），缺阈值只列非支配候选不宣布达标（手册 §06）。\n"
             "17) 失效拦截：归一化 PL 图拒算绝对 PLQY；无比例尺 TEM 拒报 nm 粒径；单一 CTE 拒推冷却残余变形；"
             "缺滤色片拒做整机色域；保持率 >100% 先提示复核原液测量，不直接当超常发挥；"
-            "工具返回未注册字段或调用未注册工具时拒绝并说明，不强行执行（手册 §15）。"
+            "工具返回未注册字段或调用未注册工具时拒绝并说明，不强行执行（手册 §15）。\n"
+            "18) 调用工具前先在回复文本里写一句意图（如「先查配体交换的本地论文确认头基」），不要只发工具调用没有文字——"
+            "用户需要看到你的查询与推理过程（中间文本会原样呈现给用户）。"
         )
 
     # ---------------- status ----------

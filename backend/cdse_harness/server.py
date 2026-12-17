@@ -125,7 +125,9 @@ def _make_handler(service: HarnessService):
             if path == "/api/sessions":
                 return self._send_json({"sessions": session_store.load_sessions()})
             if path == "/api/health":
-                return self._send_json({"ok": True, "server": "cdse-harness-web", "tools": service.agent.registry.names()})
+                return self._send_json({"ok": True, "server": "cdse-harness-web",
+                                        "features": ["chat_stream_1"],
+                                        "tools": service.agent.registry.names()})
             if path == "/api/status":
                 return self._send_json(service.status())
             if path == "/api/plugins":
