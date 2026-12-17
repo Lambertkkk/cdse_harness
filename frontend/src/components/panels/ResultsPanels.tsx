@@ -3,6 +3,7 @@ import { api } from "../../lib/api";
 import { Layers, BookOpen } from "lucide-react";
 import type { PanelId, Turn } from "../../lib/types";
 import { Empty, SourceChip, plotDownloads } from "../shared";
+import { Button } from "../ui/Button";
 import { ZoomableImage, plotAssetUrl } from "../ImageZoom";
 import { BrusResult, DiscoveryResult, EvalResult, ExtractResult, HEADGROUP_ZH, InverseResult, LigandCompareCard, LigandResult, MaterialResult, ModelPredictResult, ModelResult, PlotToolCard, PredictResult, RankingResult, SpectraResult } from "../ResultCards";
 
@@ -12,10 +13,10 @@ function QuickLinks({ onOpenPanel }: { onOpenPanel?: (p: PanelId) => void }) {
   return (
     <div className="flex flex-wrap justify-center gap-1.5 px-4">
       {items.map(([id, label]) => (
-        <button key={id} onClick={() => onOpenPanel(id)}
-          className="rounded-full border border-[var(--color-line-strong)] bg-white px-2.5 py-1 text-[11px] text-[var(--color-ink-2)] transition-colors hover:border-[var(--color-teal)] hover:text-[var(--color-teal)]">
+        <Button key={id} variant="secondary" size="sm" className="rounded-full"
+          onClick={() => onOpenPanel(id)}>
           {label}
-        </button>
+        </Button>
       ))}
     </div>
   );

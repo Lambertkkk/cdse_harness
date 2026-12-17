@@ -93,8 +93,8 @@ export function TurnView({ turn, onPick, onOpenPanel, onSelect }: {
         <span>{turn.mode === "llm" ? "LLM" : turn.mode === "task" ? "任务流程" : turn.mode === "local" ? "本地工具" : "离线"}</span>
         {turn.model && <span>· {turn.model}</span>}
         {turn.elapsedMs != null && <span>· {Math.round(turn.elapsedMs)} ms</span>}
-        <button onClick={() => navigator.clipboard?.writeText(turn.answer).catch(() => {})}
-          className="ml-auto rounded px-1.5 py-0.5 text-[10.5px] text-[var(--color-ink-3)] hover:bg-[var(--color-rail)] hover:text-[var(--color-ink)]">复制</button>
+        <Button variant="ghost" size="xs" className="ml-auto"
+          onClick={() => navigator.clipboard?.writeText(turn.answer).catch(() => {})}>复制</Button>
       </div>
     </div>
   );

@@ -247,16 +247,16 @@ export function ModelingPanel({ showToast, onDone }: { showToast: (m: string) =>
         <div className="max-h-56 space-y-1 overflow-y-auto">
           {models.map((m) => (
             <div key={m.model_id} className="group flex items-center gap-2 rounded-md bg-white px-2 py-1.5 text-[11px]">
-              <button onClick={() => pickModel(m)} className="min-w-0 flex-1 text-left">
+              <Button variant="ghost" size="sm" className="h-auto min-w-0 flex-1 justify-start px-1 py-0.5" onClick={() => pickModel(m)}>
                 <div className="mono truncate font-medium" title={m.model_id}>{m.model_id}</div>
                 <div className="truncate text-[10px] text-[var(--color-ink-3)]">
                   {m.model_type} → {m.target} · n={m.n_rows_used}
                 </div>
-              </button>
-              <button onClick={() => remove(m.model_id)} aria-label="删除模型"
-                className="shrink-0 rounded p-1 text-[var(--color-ink-3)] opacity-0 hover:bg-[var(--color-rail)] hover:text-[var(--color-danger)] group-hover:opacity-100">
+              </Button>
+              <Button variant="danger" size="icon-sm" onClick={() => remove(m.model_id)} aria-label="删除模型"
+                className="shrink-0 opacity-0 group-hover:opacity-100">
                 <X size={12} />
-              </button>
+              </Button>
             </div>
           ))}
         </div>

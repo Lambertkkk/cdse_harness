@@ -549,10 +549,9 @@ export function App() {
         {rightCollapsed ? (
           <div className="flex w-[36px] shrink-0 flex-col items-center border-l border-[var(--color-line)] bg-white py-2">
             <Tip label="展开右侧材料面板">
-              <button onClick={() => setRightCollapsed(false)} aria-label="展开右侧面板"
-                className="grid h-7 w-7 place-items-center rounded-[7px] text-[var(--color-ink-3)] transition-colors hover:bg-[var(--color-rail)] hover:text-[var(--color-ink)]">
+              <Button variant="ghost" size="icon" onClick={() => setRightCollapsed(false)} aria-label="展开右侧面板">
                 <PanelRight size={14} />
-              </button>
+              </Button>
             </Tip>
           </div>
         ) : (

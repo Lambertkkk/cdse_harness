@@ -3,6 +3,8 @@ import { api } from "../../lib/api";
 import { Card, Row, SourceChip } from "../shared";
 import { DiscoveryResult, InverseResult } from "../ResultCards";
 import type { Turn } from "../../lib/types";
+import { Button } from "../ui/Button";
+import { Input } from "../ui/Input";
 
 export function ModelsPanel({ status, target, setTarget, onDone }: { status: any; target: number; setTarget: (n: number) => void; onDone: (t: Turn) => void }) {
   const [busy, setBusy] = useState(false);
@@ -36,11 +38,9 @@ export function ModelsPanel({ status, target, setTarget, onDone }: { status: any
         <div className="flex items-end gap-2">
           <label className="flex-1">
             <span className="mb-1 block text-[10.5px] text-[var(--color-ink-3)]">目标峰位 (nm)</span>
-            <input type="number" value={target} onChange={(e) => setTarget(Number(e.target.value))}
-              className="w-full rounded-md border border-[var(--color-line-strong)] bg-white px-2 py-1.5 text-[13px] outline-none focus:border-[var(--color-teal)]" />
+            <Input type="number" value={target} onChange={(e) => setTarget(Number(e.target.value))} className="text-[13px]" aria-label="目标峰位（nm）" />
           </label>
-          <button onClick={run} disabled={busy}
-            className="rounded-md bg-[var(--color-teal)] px-3 py-1.5 text-[12px] font-medium text-white disabled:opacity-50">{busy ? "搜索中" : "搜索候选"}</button>
+          <Button variant="primary" size="md" onClick={run} disabled={busy}>{busy ? "搜索中" : "搜索候选"}</Button>
         </div>
         <p className="m-0 mt-2 text-[10.5px] leading-relaxed text-[var(--color-ink-3)]">在公开训练数据的真实参数组合中按预测峰位排序；不含 PLQY/换配体变量。</p>
       </Card>
@@ -51,8 +51,7 @@ export function ModelsPanel({ status, target, setTarget, onDone }: { status: any
           探索/利用提议 → RDKit 录用闸 → 启发式目标打分 → SMARTS 原则统计（含混杂审计）→ JSONL 日志。
           目标是 COC 相容性代理分数，<b>不是结合能/实测</b>。
         </p>
-        <button onClick={runDisc} disabled={discBusy}
-          className="w-full rounded-md bg-[var(--color-teal)] py-1.5 text-[12px] font-medium text-white disabled:opacity-50">{discBusy ? "运行中…" : "启动一次发现活动（本地，≤16 分子）"}</button>
+        <Button variant="primary" size="md" className="w-full" onClick={runDisc} disabled={discBusy}>{discBusy ? "运行中…" : "启动一次发现活动（本地，≤16 分子）"}</Button>
         {disc && (
           <div className="mt-2">
             <DiscoveryResult r={disc} />
