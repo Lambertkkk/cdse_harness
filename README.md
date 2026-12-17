@@ -69,7 +69,8 @@ python -m cdse_harness.server 8777
 
 ```powershell
 $env:PYTHONPATH="backend"; $env:PYTHONIOENCODING="utf-8"
-python -m pytest tests -q        # 128 passed, 1 skipped
+python -m pytest tests -q        # 131 passed, 1 skipped
+npm run test:frontend             # vitest 11 passed（布局钳制/base64/缩放档位）
 npx tsc --noEmit && npx vite build
 ```
 
@@ -279,7 +280,12 @@ python scripts/comsol-verify-thermal.py
 - 右栏 `320–980px` 可拖拽调宽（中栏与右栏之间 7px 分隔条，鼠标拖/方向键/双击或 Home 复位），宽度持久化到 `localStorage("cdse:rightW")`；顶栏按钮可收起右栏（窄轨一键展开）。
 - **自动加宽**：切到图表/结构/分析等宽内容页签、新图或建模结果到达对话时，右栏自动加宽到该页建议宽度（640/600/560…）；手动调过宽度后不再自动覆盖。
 - **图可放大**：所有图（对话内、图表页、读图叠图、机理图）点击打开灯箱，支持缩放档位（1×–4×）、双击切换 1×↔2.5×、放大后滚动平移、键盘 `+/-/0`、下载 PNG/SVG/CSV。
-- **对话内直接显示图与建模**：LLM 调用 `plot_data` / 读图 / 机理图工具后，图卡直接出现在该轮对话下；建模（训练/自动对比/预测/下一批建议）的结果卡也同步出现在对话与右栏「结果」页复用同一渲染。任务流水线的绘图成品新增 `image` 段，同样在对话内渲染图，不再只给文件名。
+- **对话内直接显示图与建模**：LLM 调用 `plot_data` / 读图 / 机理图工具后，图卡直接出现在该轮对话下；建模（训练/自动对比/预测/下一批建议）的结果卡也同步出现在对话与右栏「结果」页复用同一渲染；配体分析卡内嵌 3D（默认点按加载，可放大到全屏对话框）。任务流水线的绘图成品新增 `image` 段，同样在对话内渲染图，不再只给文件名。
+- **点击任意一轮钉到右栏**：右栏「结果/证据」不再只认最后一轮——点对话中任意一轮即切换当前结果（任务轮的图也会在右栏放大显示，不再是空白页）。
+- **左栏同款收起 + 会话搜索**：左栏可收起为 52px 首字窄轨；会话支持按标题/提问搜索，并按今天/昨天/更早分组、行尾显示时间。
+- **右栏页签分组**：13 页签按 研究（结果/证据/图表/样品/批次）·工具（模型/数据/结构/光谱/分析）·资料（知识库/文献）·系统（插件）分组横滚；收起时窄轨竖排显示当前页签名。
+- **三层深度与交互细节**：暖灰画布 + 白色中栏纸面 + 白卡投影拉开层次；阅读宽 860px；长对话有「回到底部」浮钮；输入框加回形针附件入口（与拖拽同一逻辑：PDF 入库 / 光谱上传）；任务卡里长路径截断（悬停看全）、表格数字列右对齐。
+- **会话后端镜像**：会话在写 localStorage 的同时防抖镜像到后端 `data/sessions.json`（`GET/POST /api/sessions`，原子写入、条数钳制），localStorage 满也不怕丢；首次启动以远端为准、空远端时用本机旧会话迁移。
 
 ## 自动化
 
@@ -338,8 +344,11 @@ python scripts/comsol-verify-thermal.py
 ## 目录
 
 ```
-frontend/src/App.tsx    界面（三栏：会话/对话/材料面板）
-frontend/src/components/  PlotsPanel（图表）CatalogPanel（样品）+ KbPanel 等
+frontend/src/App.tsx    应用壳（三栏布局/状态/会话；面板与对话卡已拆出）
+frontend/src/components/  Conversation（对话流）ResultCards（结果卡/图卡/3D）shared（Card/来源徽标）
+  panels/               右栏面板（结果/证据/模型/数据/光谱/文献/批次/结构/插件）
+  PlotsPanel/CatalogPanel/KbPanel/AnalysisPanel/ImageZoom（灯箱）
+frontend/src/lib/       api / types / layout（右栏宽钳制）/ base64 / zoom + *.test.ts
 electron/main.cjs       桌面主进程（复用已起的 8777 后端，否则自动拉起）
 backend/cdse_harness/   服务与工具层
   plots.py              科研绘图（四类图，PNG/SVG/CSV/图注）
@@ -349,6 +358,6 @@ backend/cdse_harness/   服务与工具层
 .harness/plugins/       plugin.json 模型服务商插件
 examples/qd_lab/        教学示例数据（Manual v2 配套，合成）
 data/                   词表/证据子集/专利样本/CdSe_ML 参考数据
-tests/                  pytest 128 passed, 1 skipped
+tests/                  pytest 131 passed, 1 skipped（+ vitest 11 例：npm run test:frontend）
 docs/review-2026-12-17.md  接续审查：需求合理性、架构与前端缺陷清单（含已修复/待办）
 ```
