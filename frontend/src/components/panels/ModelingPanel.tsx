@@ -2,6 +2,10 @@ import { useEffect, useState } from "react";
 import { api } from "../../lib/api";
 import { X } from "lucide-react";
 import { Card, Row, SourceChip } from "../shared";
+import { Button } from "../ui/Button";
+import { Input } from "../ui/Input";
+import { NativeSelect } from "../ui/NativeSelect";
+import { Progress } from "../ui/Progress";
 import type { Turn } from "../../lib/types";
 
 export function ModelingPanel({ showToast, onDone }: { showToast: (m: string) => void; onDone: (t: Turn) => void }) {
@@ -104,8 +108,7 @@ export function ModelingPanel({ showToast, onDone }: { showToast: (m: string) =>
   return (
     <div className="space-y-3">
       <Card title="数据" right={<SourceChip s="computed_from_data" />}>
-        <select value={sel} onChange={(e) => setSel(e.target.value)}
-          className="ctl w-full text-[11.5px]">
+        <NativeSelect aria-label="数据文件" value={sel} onChange={(e) => setSel(e.target.value)} className="text-[11.5px]">
           {files.length === 0 && <option value="">未找到 CSV/XLSX（可拖入窗口上传）</option>}
           {files.filter((f) => f.role !== "corpus").length > 0 && (
             <optgroup label="数据集">
@@ -121,7 +124,7 @@ export function ModelingPanel({ showToast, onDone }: { showToast: (m: string) =>
               ))}
             </optgroup>
           )}
-        </select>
+        </NativeSelect>
         {desc && (
           <div className="mt-2 space-y-1.5 text-[11px]">
             <div className="flex gap-3 text-[var(--color-ink-3)]">
@@ -132,27 +135,25 @@ export function ModelingPanel({ showToast, onDone }: { showToast: (m: string) =>
             <div className="flex gap-2">
               <label className="flex-1">
                 <span className="mb-1 block text-[10px] text-[var(--color-ink-3)]">目标列</span>
-                <select value={target} onChange={(e) => setTarget(e.target.value)} className="ctl w-full text-[11.5px]">
+                <NativeSelect aria-label="目标列" value={target} onChange={(e) => setTarget(e.target.value)} className="text-[11.5px]">
                   {(desc.numeric_columns || []).map((c: string) => <option key={c} value={c}>{c}</option>)}
-                </select>
+                </NativeSelect>
               </label>
               <label className="w-[104px]">
                 <span className="mb-1 block text-[10px] text-[var(--color-ink-3)]">模型</span>
-                <select value={modelType} onChange={(e) => setModelType(e.target.value)} className="ctl w-full text-[11.5px]">
+                <NativeSelect aria-label="模型类型" value={modelType} onChange={(e) => setModelType(e.target.value)} className="text-[11.5px]">
                   <option value="rf">随机森林</option>
                   <option value="gp">高斯过程</option>
-                </select>
+                </NativeSelect>
               </label>
             </div>
             <div className="flex gap-2 pt-0.5">
-              <button onClick={() => train(false)} disabled={!!busy || !target}
-                className="flex-1 rounded-md bg-[var(--color-ink)] py-1.5 text-[11.5px] font-medium text-white disabled:opacity-40">
+              <Button variant="primary" size="sm" className="flex-1" onClick={() => train(false)} disabled={!!busy || !target}>
                 {busy === "train" ? "训练中…" : "训练"}
-              </button>
-              <button onClick={() => train(true)} disabled={!!busy}
-                className="flex-1 rounded-md border border-[var(--color-line-strong)] bg-white py-1.5 text-[11.5px] font-medium text-[var(--color-ink-2)] disabled:opacity-40">
+              </Button>
+              <Button variant="secondary" size="sm" className="flex-1" onClick={() => train(true)} disabled={!!busy}>
                 {busy === "auto" ? "对比中…" : "自动比较 rf/gp"}
-              </button>
+              </Button>
             </div>
             {(desc.warnings || []).slice(0, 3).map((w: string, i: number) => (
               <p key={i} className="m-0 text-[10px] leading-relaxed text-[var(--color-amber)]">{w}</p>
@@ -178,9 +179,7 @@ export function ModelingPanel({ showToast, onDone }: { showToast: (m: string) =>
               {(trained.feature_importance || []).slice(0, 5).map((x: any) => (
                 <div key={x.feature} className="flex items-center gap-2 text-[10.5px]">
                   <span className="w-24 shrink-0 truncate text-[var(--color-ink-3)]" title={x.feature}>{x.feature}</span>
-                  <div className="h-1 flex-1 rounded-full bg-[var(--color-rail)]">
-                    <div className="h-1 rounded-full bg-[var(--color-teal)]" style={{ width: `${Math.min(100, x.importance * 100)}%` }} />
-                  </div>
+                  <Progress value={Math.min(100, x.importance * 100)} className="flex-1" label={`特征重要性 ${x.feature}`} />
                   <span className="w-9 text-right text-[var(--color-ink-3)]">{(x.importance * 100).toFixed(0)}%</span>
                 </div>
               ))}
@@ -198,20 +197,18 @@ export function ModelingPanel({ showToast, onDone }: { showToast: (m: string) =>
             {(trained.features || []).map((f: string) => (
               <div key={f} className="flex items-center gap-2">
                 <span className="w-[104px] shrink-0 truncate text-[10.5px] text-[var(--color-ink-3)]" title={f}>{f}</span>
-                <input value={inputs[f] ?? ""} onChange={(e) => setInputs({ ...inputs, [f]: e.target.value })}
+                <Input value={inputs[f] ?? ""} onChange={(e) => setInputs({ ...inputs, [f]: e.target.value })}
                   placeholder={catCols.has(f) ? "类别值" : "数值"}
-                  className="ctl-input min-w-0 flex-1 py-1 text-[11.5px]" />
+                  className="min-w-0 flex-1 py-1 text-[11.5px]" aria-label={f} />
               </div>
             ))}
             <div className="flex gap-2 pt-1">
-              <button onClick={predict} disabled={!!busy}
-                className="flex-1 rounded-md bg-[var(--color-ink)] py-1.5 text-[11.5px] font-medium text-white disabled:opacity-40">
+              <Button variant="primary" size="sm" className="flex-1" onClick={predict} disabled={!!busy}>
                 {busy === "predict" ? "预测中…" : "预测"}
-              </button>
-              <button onClick={suggest} disabled={!!busy}
-                className="flex-1 rounded-md border border-[var(--color-line-strong)] bg-white py-1.5 text-[11.5px] font-medium text-[var(--color-ink-2)] disabled:opacity-40">
+              </Button>
+              <Button variant="secondary" size="sm" className="flex-1" onClick={suggest} disabled={!!busy}>
                 {busy === "suggest" ? "采样中…" : "下一批实验"}
-              </button>
+              </Button>
             </div>
           </div>
           {pred && (

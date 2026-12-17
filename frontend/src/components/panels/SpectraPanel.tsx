@@ -3,6 +3,8 @@ import { api } from "../../lib/api";
 import { FlaskConical } from "lucide-react";
 import { Card, SourceChip } from "../shared";
 import { SpectraResult } from "../ResultCards";
+import { Button } from "../ui/Button";
+import { Input } from "../ui/Input";
 
 export function SpectraPanel({ files, showToast }: { files: any[]; showToast: (m: string) => void }) {
   const spectra = files.filter((f) => /\.(csv|txt|xlsx)$/i.test(f.name)).slice(0, 40);
@@ -17,11 +19,11 @@ export function SpectraPanel({ files, showToast }: { files: any[]; showToast: (m
     <div className="space-y-3">
       <Card title="光谱拟合（CSV / TXT / XLSX）" right={<SourceChip s="computed_from_spectrum" />}>
         <div className="flex gap-2">
-          <input value={manual} onChange={(e) => setManual(e.target.value)}
-            placeholder="本地文件绝对路径，或从下面列表选"
-            className="min-w-0 flex-1 rounded-md border border-[var(--color-line-strong)] bg-white px-2 py-1.5 text-[12px] outline-none focus:border-[var(--color-teal)]" />
-          <button onClick={() => manual.trim() && fit(manual.trim())} disabled={busy || !manual.trim()}
-            className="rounded-md bg-[var(--color-teal)] px-3 py-1.5 text-[12px] font-medium text-white disabled:opacity-50">{busy ? "拟合中" : "拟合"}</button>
+          <Input value={manual} onChange={(e) => setManual(e.target.value)}
+            placeholder="本地文件绝对路径，或从下面列表选" className="min-w-0 flex-1" aria-label="光谱文件路径" />
+          <Button variant="primary" size="md" onClick={() => manual.trim() && fit(manual.trim())} disabled={busy || !manual.trim()}>
+            {busy ? "拟合中" : "拟合"}
+          </Button>
         </div>
       </Card>
       {res && <SpectraResult r={res} />}

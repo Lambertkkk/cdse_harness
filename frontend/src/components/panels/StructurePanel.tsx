@@ -2,6 +2,11 @@ import { useEffect, useState } from "react";
 import { api } from "../../lib/api";
 import { Card, Row, SourceChip } from "../shared";
 import { HEADGROUP_ZH, Ligand3D, LigandCompareCard } from "../ResultCards";
+import { Button } from "../ui/Button";
+import { Input } from "../ui/Input";
+import { NativeSelect } from "../ui/NativeSelect";
+import { Slider } from "../ui/Slider";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../ui/Table";
 
 /** 结构分析：输入 SMILES 或配体名 → 描述符 + 3D + 表面几何 + 配位估算。preset 供元素面板跳转预设。 */
 export function StructurePanel({ showToast, preset }: { showToast: (m: string) => void; preset?: string }) {
@@ -36,21 +41,19 @@ export function StructurePanel({ showToast, preset }: { showToast: (m: string) =
     <div className="space-y-3">
       <Card title="配体结构分析" right={<SourceChip s="computed_descriptor" />}>
         <div className="flex gap-2">
-          <input value={input} onChange={(e) => setInput(e.target.value)}
+          <Input value={input} onChange={(e) => setInput(e.target.value)}
             onKeyDown={(e) => { if (e.key === "Enter") run(); }}
             placeholder="配体名（OA / TOPO）或 SMILES"
-            className="ctl-input min-w-0 flex-1 py-1.5 text-[12px]" />
-          <button onClick={run} disabled={busy || !input.trim()}
-            className="rounded-md bg-[var(--color-ink)] px-3 py-1.5 text-[12px] font-medium text-white disabled:opacity-40">
+            className="min-w-0 flex-1 py-1.5" aria-label="配体名或 SMILES" />
+          <Button variant="primary" size="md" onClick={run} disabled={busy || !input.trim()}>
             {busy ? "分析中" : "分析"}
-          </button>
+          </Button>
         </div>
         <div className="mt-2 flex gap-2">
           {["OA", "OAm", "TOPO", "DDT", "ODPA"].map((n) => (
-            <button key={n} onClick={() => { setInput(n); }}
-              className="rounded-[6px] border border-[var(--color-line)] px-2 py-0.5 text-[10.5px] text-[var(--color-ink-3)] transition-colors hover:border-[var(--color-line-strong)] hover:text-[var(--color-ink-2)]">
+            <Button key={n} variant="secondary" size="xs" onClick={() => { setInput(n); }}>
               {n}
-            </button>
+            </Button>
           ))}
         </div>
       </Card>
@@ -144,10 +147,9 @@ function PackingCompare() {
     <Card title="配体钝化几何对比" right={<SourceChip s="geometry_comparison" />}>
       <div className="flex flex-wrap gap-1.5">
         {["OA", "OAm", "TOPO", "DDT", "ODPA"].map((n) => (
-          <button key={n} onClick={() => add(n)}
-            className="rounded-[6px] border border-[var(--color-line)] px-2 py-0.5 text-[10.5px] text-[var(--color-ink-3)] transition-colors hover:border-[var(--color-line-strong)] hover:text-[var(--color-ink-2)]">
+          <Button key={n} variant="secondary" size="xs" onClick={() => add(n)}>
             + {n}
-          </button>
+          </Button>
         ))}
       </div>
       {rows.length > 0 && (
@@ -155,8 +157,8 @@ function PackingCompare() {
           {rows.map((r) => (
             <span key={r.smiles} className="inline-flex items-center gap-1 rounded-[6px] bg-[var(--color-rail)] px-1.5 py-0.5 text-[10.5px] text-[var(--color-ink-2)]">
               {r.name || r.smiles.slice(0, 10)}
-              <button onClick={() => setRows((p) => p.filter((x) => x.smiles !== r.smiles))}
-                className="text-[var(--color-ink-3)] hover:text-[var(--color-danger)]">×</button>
+              <Button variant="danger" size="icon-sm" className="h-5 w-5" aria-label={`移除 ${r.name || ""}`}
+                onClick={() => setRows((p) => p.filter((x) => x.smiles !== r.smiles))}>×</Button>
             </span>
           ))}
         </div>
@@ -164,52 +166,48 @@ function PackingCompare() {
       <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[10.5px] text-[var(--color-ink-3)]">
         <label className="flex items-center gap-1.5">
           壳厚
-          <input type="range" min={0} max={12} step={1} value={shell}
-            onChange={(e) => setShell(Number(e.target.value))} className="w-14 accent-[var(--color-teal)]" />
+          <Slider aria-label="壳厚" min={0} max={12} step={1} value={shell} onValueChange={setShell} className="w-14" />
           <span className="w-6 tabular-nums text-[var(--color-ink-2)]">{shell} Å</span>
         </label>
-        <select value={mat} onChange={(e) => setMat(e.target.value)}
-          className="rounded-[6px] border border-[var(--color-line-strong)] bg-white px-1.5 py-0.5 text-[10.5px] text-[var(--color-ink-2)]">
+        <NativeSelect aria-label="壳层材料" value={mat} onChange={(e) => setMat(e.target.value)} className="w-auto py-0.5 text-[10.5px]">
           {["ZnS", "CdS", "ZnSe"].map((m) => <option key={m}>{m}</option>)}
-        </select>
+        </NativeSelect>
         <label className="flex items-center gap-1.5">
           配体数
-          <input type="range" min={4} max={16} step={2} value={nLig}
-            onChange={(e) => setNLig(Number(e.target.value))} className="w-14 accent-[var(--color-teal)]" />
+          <Slider aria-label="配体数" min={4} max={16} step={2} value={nLig} onValueChange={setNLig} className="w-14" />
           <span className="w-4 tabular-nums text-[var(--color-ink-2)]">{nLig}</span>
         </label>
-        <button onClick={run} disabled={busy || rows.length < 2}
-          className="rounded-md bg-[var(--color-ink)] px-2.5 py-1 text-[11px] font-medium text-white disabled:opacity-40">
+        <Button variant="primary" size="sm" onClick={run} disabled={busy || rows.length < 2}>
           {busy ? "对比中" : "对比"}
-        </button>
+        </Button>
       </div>
       {err && <p className="m-0 mt-2 text-[10.5px] text-[var(--color-danger)]">{err}</p>}
       {res && (
         <div className="mt-2 overflow-x-auto">
-          <table className="w-full border-collapse text-[11px]">
-            <thead>
-              <tr className="bg-[var(--color-rail)] text-left text-[10px] text-[var(--color-ink-3)]">
-                <th className="px-1.5 py-1">配体</th>
-                <th className="px-1.5 py-1">头基</th>
-                <th className="px-1.5 py-1 text-right">截面 Å²</th>
-                <th className="px-1.5 py-1 text-right">间距 Å</th>
-                <th className="px-1.5 py-1 text-right">覆盖</th>
-                <th className="px-1.5 py-1 text-right">COC</th>
-              </tr>
-            </thead>
-            <tbody>
+          <Table className="text-[11px]">
+            <TableHeader>
+              <TableRow className="text-[10px] text-[var(--color-ink-3)]">
+                <TableHead className="px-1.5 py-1">配体</TableHead>
+                <TableHead className="px-1.5 py-1">头基</TableHead>
+                <TableHead className="px-1.5 py-1 text-right">截面 Å²</TableHead>
+                <TableHead className="px-1.5 py-1 text-right">间距 Å</TableHead>
+                <TableHead className="px-1.5 py-1 text-right">覆盖</TableHead>
+                <TableHead className="px-1.5 py-1 text-right">COC</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
               {(res.rows || []).map((x: any, i: number) => (
-                <tr key={i} className="border-t border-[var(--color-line)]">
-                  <td className="px-1.5 py-1 text-[11px] font-medium text-[var(--color-ink-2)]" title={x.smiles}>{shortLigand(x, rows)}</td>
-                  <td className="px-1.5 py-1 text-[10.5px] text-[var(--color-ink-3)]">{x.headgroup || "—"}</td>
-                  <td className="px-1.5 py-1 text-right tabular-nums">{x.area_A2 ?? "—"}</td>
-                  <td className={`px-1.5 py-1 text-right tabular-nums ${x.crowded ? "text-[var(--color-danger)]" : ""}`}>{x.min_interligand_gap_A ?? "—"}</td>
-                  <td className="px-1.5 py-1 text-right tabular-nums">{x.coverage_fraction != null ? `${Math.round(x.coverage_fraction * 100)}%` : "—"}</td>
-                  <td className="px-1.5 py-1 text-right tabular-nums">{x.matrix_score ?? "—"}</td>
-                </tr>
+                <TableRow key={i} className="border-t border-[var(--color-line)]">
+                  <TableCell className="px-1.5 py-1 font-medium text-[var(--color-ink-2)]" title={x.smiles}>{shortLigand(x, rows)}</TableCell>
+                  <TableCell className="px-1.5 py-1 text-[10.5px] text-[var(--color-ink-3)]">{x.headgroup || "—"}</TableCell>
+                  <TableCell className="px-1.5 py-1 text-right">{x.area_A2 ?? "—"}</TableCell>
+                  <TableCell className={`px-1.5 py-1 text-right ${x.crowded ? "text-[var(--color-danger)]" : ""}`}>{x.min_interligand_gap_A ?? "—"}</TableCell>
+                  <TableCell className="px-1.5 py-1 text-right">{x.coverage_fraction != null ? `${Math.round(x.coverage_fraction * 100)}%` : "—"}</TableCell>
+                  <TableCell className="px-1.5 py-1 text-right">{x.matrix_score ?? "—"}</TableCell>
+                </TableRow>
               ))}
-            </tbody>
-          </table>
+            </TableBody>
+          </Table>
           <p className="m-0 mt-1.5 text-[10px] leading-relaxed text-[var(--color-amber)]">{res.warning}</p>
         </div>
       )}

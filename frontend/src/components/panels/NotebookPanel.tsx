@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { api } from "../../lib/api";
 import { Card, Row, SourceChip } from "../shared";
+import { Button } from "../ui/Button";
+import { Input } from "../ui/Input";
 
 export function NotebookPanel({ showToast }: { showToast: (m: string) => void }) {
   const [batches, setBatches] = useState<any[]>([]);
@@ -26,31 +28,31 @@ export function NotebookPanel({ showToast }: { showToast: (m: string) => void })
       <Card title="实验批次（SQLite）" right={<SourceChip s="notebook_record" />}>
         <div className="grid grid-cols-2 gap-2 text-[11.5px]">
           <label><span className="mb-1 block text-[10px] text-[var(--color-ink-3)]">材料</span>
-            <input value={form.material} onChange={(e) => setForm({ ...form, material: e.target.value })}
-              className="w-full rounded-md border border-[var(--color-line-strong)] bg-white px-2 py-1 outline-none focus:border-[var(--color-teal)]" /></label>
+            <Input value={form.material} onChange={(e) => setForm({ ...form, material: e.target.value })}
+              /></label>
           <label><span className="mb-1 block text-[10px] text-[var(--color-ink-3)]">溶剂</span>
-            <input value={form.solvent} onChange={(e) => setForm({ ...form, solvent: e.target.value })}
-              className="w-full rounded-md border border-[var(--color-line-strong)] bg-white px-2 py-1 outline-none focus:border-[var(--color-teal)]" /></label>
+            <Input value={form.solvent} onChange={(e) => setForm({ ...form, solvent: e.target.value })}
+              /></label>
           <label><span className="mb-1 block text-[10px] text-[var(--color-ink-3)]">温度 °C</span>
-            <input type="number" value={form.temperature_c} onChange={(e) => setForm({ ...form, temperature_c: Number(e.target.value) })}
-              className="w-full rounded-md border border-[var(--color-line-strong)] bg-white px-2 py-1 outline-none focus:border-[var(--color-teal)]" /></label>
+            <Input type="number" value={form.temperature_c} onChange={(e) => setForm({ ...form, temperature_c: Number(e.target.value) })}
+              /></label>
           <label><span className="mb-1 block text-[10px] text-[var(--color-ink-3)]">时间 s</span>
-            <input type="number" value={form.growth_time_s} onChange={(e) => setForm({ ...form, growth_time_s: Number(e.target.value) })}
-              className="w-full rounded-md border border-[var(--color-line-strong)] bg-white px-2 py-1 outline-none focus:border-[var(--color-teal)]" /></label>
+            <Input type="number" value={form.growth_time_s} onChange={(e) => setForm({ ...form, growth_time_s: Number(e.target.value) })}
+              /></label>
           <label><span className="mb-1 block text-[10px] text-[var(--color-ink-3)]">OA mmol</span>
-            <input type="number" step="0.05" value={form.oa} onChange={(e) => setForm({ ...form, oa: Number(e.target.value) })}
-              className="w-full rounded-md border border-[var(--color-line-strong)] bg-white px-2 py-1 outline-none focus:border-[var(--color-teal)]" /></label>
+            <Input type="number" step="0.05" value={form.oa} onChange={(e) => setForm({ ...form, oa: Number(e.target.value) })}
+              /></label>
           <label><span className="mb-1 block text-[10px] text-[var(--color-ink-3)]">OAm mmol</span>
-            <input type="number" step="0.05" value={form.oam} onChange={(e) => setForm({ ...form, oam: Number(e.target.value) })}
-              className="w-full rounded-md border border-[var(--color-line-strong)] bg-white px-2 py-1 outline-none focus:border-[var(--color-teal)]" /></label>
+            <Input type="number" step="0.05" value={form.oam} onChange={(e) => setForm({ ...form, oam: Number(e.target.value) })}
+              /></label>
         </div>
-        <button onClick={add} className="mt-2 w-full rounded-md bg-[var(--color-teal)] py-1.5 text-[12px] font-medium text-white">记录批次</button>
+        <Button variant="primary" size="md" className="mt-2 w-full" onClick={add}>记录批次</Button>
       </Card>
       <Card title="自然语言查询">
         <div className="flex gap-2">
-          <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="找出 OA/OAm > 3 且峰位 < 600 nm 的批次"
-            className="min-w-0 flex-1 rounded-md border border-[var(--color-line-strong)] bg-white px-2 py-1.5 text-[12px] outline-none focus:border-[var(--color-teal)]" />
-          <button onClick={q} className="rounded-md border border-[var(--color-teal-line)] bg-[var(--color-teal-soft)] px-3 py-1.5 text-[12px] font-medium text-[var(--color-teal)]">查询</button>
+          <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="找出 OA/OAm > 3 且峰位 < 600 nm 的批次"
+            className="min-w-0 flex-1" aria-label="自然语言查询" />
+          <Button variant="accent" size="md" onClick={q}>查询</Button>
         </div>
       </Card>
       {hits && (
