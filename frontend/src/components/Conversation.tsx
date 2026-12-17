@@ -359,10 +359,10 @@ function DeliverableCard({ d, onOpenPanel }: { d: Deliverable; onOpenPanel?: (p:
         );
       })}
       {(d.caveats || []).length > 0 && (
-        <div className="space-y-1.5 rounded-[10px] border border-[var(--color-amber)]/25 bg-[var(--color-amber-soft)] px-3.5 py-2.5">
+        <div className="space-y-1.5 border-t border-[var(--color-line)] pt-2.5">
           {d.caveats!.map((c, i) => (
-            <p key={i} className="m-0 flex gap-1.5 text-[12px] leading-relaxed text-[var(--color-amber)]">
-              <AlertTriangle size={12} className="mt-0.5 shrink-0" />{c}
+            <p key={i} className="m-0 flex gap-1.5 text-[12px] leading-relaxed text-[var(--color-ink-2)]">
+              <AlertTriangle size={12} className="mt-0.5 shrink-0 text-[var(--color-amber)]" />{c}
             </p>
           ))}
         </div>
