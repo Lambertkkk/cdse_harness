@@ -6,10 +6,16 @@ import {
   type ElCategory,
 } from "../lib/elements";
 import { cn } from "../lib/cn";
+import { Badge } from "./ui/Badge";
+import { Button } from "./ui/Button";
+import { Input } from "./ui/Input";
 
 const POS = new Map(ALL_ELEMENTS.map((e) => [`${e.row}:${e.col}`, e.sym]));
 const ZH_NAME: Record<string, string> = Object.fromEntries(
   Object.values(CURATED).map((i) => [i.sym, i.zh]));
+const CAT_BADGE: Record<ElCategory, "accent" | "emerald" | "amber" | "rose" | "sky" | "neutral"> = {
+  cation: "accent", anion: "emerald", ligand: "amber", dopant: "rose", matrix: "sky", other: "neutral",
+};
 
 /**
  * 元素周期表（量子点专家视角）：
@@ -105,27 +111,27 @@ export function ElementsPanel({ showToast, onOpenLigand }: {
         </div>
         <div className="relative">
           <Search size={12} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-[var(--color-ink-3)]" />
-          <input value={query} onChange={(e) => setQuery(e.target.value)}
+          <Input value={query} onChange={(e) => setQuery(e.target.value)}
             onKeyDown={(e) => { if (e.key === "Enter" && !e.nativeEvent.isComposing) jump(); }}
             placeholder="搜元素，如 Cd、硒、Zn" aria-label="搜索元素"
-            className="ctl-input w-full py-1.5 pl-8 text-[12px]" />
+            className="py-1.5 pl-8" />
         </div>
       </div>
 
       <div className="flex flex-wrap gap-1.5">
         {(Object.keys(CATEGORY_LABEL) as ElCategory[]).map((cat) => (
-          <button key={cat} onClick={() => setFilter((f) => (f === cat ? null : cat))}
+          <Button key={cat} size="xs" variant="secondary" onClick={() => setFilter((f) => (f === cat ? null : cat))}
             aria-pressed={filter === cat}
-            className={cn("rounded-full px-2 py-0.5 text-[10.5px] font-medium transition-all",
-              CATEGORY_CLS[cat], filter === cat && "ring-2 ring-[var(--color-teal)]",
+            className={cn("rounded-full px-2.5", CATEGORY_CLS[cat],
+              filter === cat && "ring-2 ring-[var(--color-teal)]",
               filter !== null && filter !== cat && "opacity-40")}>
             {CATEGORY_LABEL[cat]}
-          </button>
+          </Button>
         ))}
         {filter && (
-          <button onClick={() => setFilter(null)} className="rounded-full px-2 py-0.5 text-[10.5px] text-[var(--color-ink-3)] hover:text-[var(--color-ink)]">
+          <Button variant="ghost" size="xs" className="rounded-full" onClick={() => setFilter(null)}>
             显示全部
-          </button>
+          </Button>
         )}
       </div>
 
@@ -146,13 +152,9 @@ export function ElementsPanel({ showToast, onOpenLigand }: {
                 {info.zh} <span className="text-[var(--color-ink-3)]">· Z={info.z}{info.mass ? ` · ${info.mass} u` : ""}</span>
               </div>
               <div className="mt-0.5 flex flex-wrap gap-1">
-                <span className={cn("rounded px-1.5 py-px text-[9.5px] font-medium", CATEGORY_CLS[categoryOf(sel)])}>
-                  {CATEGORY_LABEL[categoryOf(sel)]}
-                </span>
+                <Badge variant={CAT_BADGE[categoryOf(sel)]}>{CATEGORY_LABEL[categoryOf(sel)]}</Badge>
                 {info.safety && (
-                  <span className="inline-flex items-center gap-1 rounded bg-[var(--color-danger-soft)] px-1.5 py-px text-[9.5px] font-medium text-[var(--color-danger)]">
-                    <AlertTriangle size={9} /> 安全注意
-                  </span>
+                  <Badge variant="danger"><AlertTriangle size={9} /> 安全注意</Badge>
                 )}
               </div>
             </div>
@@ -195,21 +197,18 @@ export function ElementsPanel({ showToast, onOpenLigand }: {
           )}
 
           <div className="flex flex-wrap gap-1.5 pt-0.5">
-            <button onClick={searchPapers} disabled={hitsBusy}
-              className="inline-flex items-center gap-1 rounded-[8px] bg-[var(--color-ink)] px-2.5 py-1.5 text-[11px] font-medium text-white transition-opacity hover:opacity-85 disabled:opacity-40">
+            <Button variant="primary" size="sm" onClick={searchPapers} disabled={hitsBusy}>
               <BookOpen size={11} /> {hitsBusy ? "检索中…" : "查本地论文"}
-            </button>
+            </Button>
             {info.material && (
-              <button onClick={loadMaterial} disabled={matBusy}
-                className="inline-flex items-center gap-1 rounded-[8px] border border-[var(--color-line-strong)] bg-white px-2.5 py-1.5 text-[11px] text-[var(--color-ink-2)] transition-colors hover:border-[var(--color-teal)] hover:text-[var(--color-teal)] disabled:opacity-40">
+              <Button variant="secondary" size="sm" onClick={loadMaterial} disabled={matBusy}>
                 <FlaskConical size={11} /> {matBusy ? "读取中…" : `${info.material} 材料卡`}
-              </button>
+              </Button>
             )}
             {info.ligand && (
-              <button onClick={() => onOpenLigand(info.ligand!)}
-                className="inline-flex items-center gap-1 rounded-[8px] border border-[var(--color-line-strong)] bg-white px-2.5 py-1.5 text-[11px] text-[var(--color-ink-2)] transition-colors hover:border-[var(--color-teal)] hover:text-[var(--color-teal)]">
+              <Button variant="secondary" size="sm" onClick={() => onOpenLigand(info.ligand!)}>
                 <Box size={11} /> 在结构页看 {info.ligand} 的 3D
-              </button>
+              </Button>
             )}
           </div>
 

@@ -389,16 +389,14 @@ export function App() {
             <span className="inline-flex items-center gap-1.5"><Beaker size={12.5} /> {status?.notebook?.batches ?? 0}</span>
           </Tip>
           <Tip label={leftCollapsed ? "展开左侧会话栏" : "收起左侧会话栏（给对话与图腾宽）"}>
-            <button onClick={() => setLeftCollapsed((v) => !v)} aria-label="切换左侧栏"
-              className="no-drag grid h-7 w-7 place-items-center rounded-[7px] text-[var(--color-ink-3)] transition-colors hover:bg-[var(--color-rail)] hover:text-[var(--color-ink)]">
+            <Button variant="ghost" size="icon" className="no-drag" onClick={() => setLeftCollapsed((v) => !v)} aria-label="切换左侧栏">
               <PanelLeft size={14} />
-            </button>
+            </Button>
           </Tip>
           <Tip label={rightCollapsed ? "展开右侧材料面板" : "收起右侧材料面板（给对话腾宽）"}>
-            <button onClick={() => setRightCollapsed((v) => !v)} aria-label="切换右侧面板"
-              className="no-drag grid h-7 w-7 place-items-center rounded-[7px] text-[var(--color-ink-3)] transition-colors hover:bg-[var(--color-rail)] hover:text-[var(--color-ink)]">
+            <Button variant="ghost" size="icon" className="no-drag" onClick={() => setRightCollapsed((v) => !v)} aria-label="切换右侧面板">
               <PanelRight size={14} />
-            </button>
+            </Button>
           </Tip>
         </div>
         <WindowControls />
@@ -409,35 +407,32 @@ export function App() {
         {leftCollapsed ? (
           <div className="flex w-[52px] shrink-0 flex-col items-center gap-1 overflow-y-auto border-r border-[var(--color-line)] bg-white py-2">
             <Tip label="展开左侧会话栏">
-              <button onClick={() => setLeftCollapsed(false)} aria-label="展开左侧栏"
-                className="grid h-8 w-8 place-items-center rounded-[8px] text-[var(--color-ink-3)] transition-colors hover:bg-[var(--color-rail)] hover:text-[var(--color-ink)]">
+              <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => setLeftCollapsed(false)} aria-label="展开左侧栏">
                 <PanelLeft size={15} />
-              </button>
+              </Button>
             </Tip>
             <Tip label="新建对话">
-              <button onClick={newSession} aria-label="新建对话"
-                className="grid h-8 w-8 place-items-center rounded-[8px] bg-[var(--color-ink)] text-white transition-opacity hover:opacity-85">
+              <Button variant="primary" size="icon" className="h-8 w-8" onClick={newSession} aria-label="新建对话">
                 <MessageSquarePlus size={14} />
-              </button>
+              </Button>
             </Tip>
             <div className="my-1.5 h-px w-6 bg-[var(--color-line)]" />
             {visibleSessions.map((s) => (
               <Tip key={s.id} label={s.title || "新对话"}>
-                <button onClick={() => { setActiveId(s.id); setLastTurn(s.turns[s.turns.length - 1] ?? null); }}
-                  aria-label={s.title || "新对话"}
-                  className={`grid h-8 w-8 place-items-center rounded-[8px] text-[12px] font-medium transition-colors ${s.id === activeId ? "bg-[var(--color-teal-soft)] text-[var(--color-teal)]" : "text-[var(--color-ink-2)] hover:bg-[var(--color-rail)]"}`}>
+                <Button variant={s.id === activeId ? "accent" : "ghost"} size="icon" className="h-8 w-8 text-[12px]"
+                  onClick={() => { setActiveId(s.id); setLastTurn(s.turns[s.turns.length - 1] ?? null); }}
+                  aria-label={s.title || "新对话"}>
                   {(s.title || "新").slice(0, 1)}
-                </button>
+                </Button>
               </Tip>
             ))}
           </div>
         ) : (
         <aside className="flex w-[228px] shrink-0 flex-col border-r border-[var(--color-line)] bg-white">
           <div className="p-3">
-            <button onClick={newSession}
-              className="flex w-full items-center justify-center gap-2 rounded-[10px] bg-[var(--color-ink)] px-3 py-2 text-[12.5px] font-medium text-white transition-opacity hover:opacity-90">
+            <Button variant="primary" size="lg" className="w-full rounded-[10px]" onClick={newSession}>
               <MessageSquarePlus size={14} /> 新建对话
-            </button>
+            </Button>
           </div>
           <div className="px-4 pb-1 text-[10.5px] font-medium tracking-[0.06em] text-[var(--color-ink-3)]">会话</div>
           <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-2">
@@ -449,8 +444,8 @@ export function App() {
                 className={`group mb-0.5 flex cursor-pointer items-center gap-2 rounded-[8px] px-2.5 py-[7px] text-[12.5px] transition-colors ${s.id === activeId ? "bg-[var(--color-teal-soft)] text-[var(--color-ink)]" : "text-[var(--color-ink-2)] hover:bg-[#f4f4f5]"}`}
                 onClick={() => { setActiveId(s.id); setLastTurn(s.turns[s.turns.length - 1] ?? null); }}>
                 <span className="min-w-0 flex-1 truncate">{s.title || "新对话"}</span>
-                <button className="hidden text-[var(--color-ink-3)] hover:text-[var(--color-danger)] group-hover:inline"
-                  onClick={(e) => { e.stopPropagation(); deleteSession(s.id); }} aria-label="删除会话"><X size={12} /></button>
+                <Button variant="danger" size="icon-sm" className="hidden group-hover:inline-flex"
+                  onClick={(e) => { e.stopPropagation(); deleteSession(s.id); }} aria-label="删除会话"><X size={12} /></Button>
               </div>
             ))}
           </div>
@@ -473,11 +468,11 @@ export function App() {
           </div>
 
           {showDown && (
-            <button onClick={() => { const el = scrollRef.current; el?.scrollTo({ top: el.scrollHeight, behavior: "smooth" }); }}
+            <Button variant="secondary" size="icon" onClick={() => { const el = scrollRef.current; el?.scrollTo({ top: el.scrollHeight, behavior: "smooth" }); }}
               aria-label="回到底部" title="回到底部"
-              className="absolute bottom-[132px] right-5 z-10 grid h-8 w-8 place-items-center rounded-full border border-[var(--color-line)] bg-white text-[var(--color-ink-2)] shadow-[0_2px_10px_rgba(24,24,27,0.1)] transition-colors hover:text-[var(--color-teal)]">
+              className="absolute bottom-[132px] right-5 z-10 h-8 w-8 rounded-full shadow-[0_2px_10px_rgba(24,24,27,0.1)] hover:text-[var(--color-teal)]">
               <ArrowDown size={14} />
-            </button>
+            </Button>
           )}
 
           {/* composer */}
@@ -486,10 +481,9 @@ export function App() {
               <div className="flex items-end gap-2 rounded-[16px] border border-[var(--color-line-strong)] bg-white p-2 shadow-[0_2px_10px_rgba(24,24,27,0.04)] transition-shadow focus-within:border-[var(--color-teal-line)] focus-within:shadow-[0_2px_14px_rgba(79,70,229,0.08)]">
                 <input ref={fileInputRef} type="file" accept=".pdf,.csv,.txt,.xlsx" className="hidden"
                   onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void ingestFile(f); }} />
-                <button onClick={() => fileInputRef.current?.click()} aria-label="附加文件（PDF 入库 / 光谱 CSV）" title="附加 PDF（自动抽取入库）或光谱 CSV/TXT/XLSX（也可直接拖入窗口）"
-                  className="grid h-9 w-9 shrink-0 place-items-center rounded-[10px] text-[var(--color-ink-3)] transition-colors hover:bg-[var(--color-rail)] hover:text-[var(--color-ink)]">
+                <Button variant="ghost" size="icon" className="h-9 w-9 shrink-0 rounded-[10px]" onClick={() => fileInputRef.current?.click()} aria-label="附加文件（PDF 入库 / 光谱 CSV）" title="附加 PDF（自动抽取入库）或光谱 CSV/TXT/XLSX（也可直接拖入窗口）">
                   <Paperclip size={15} />
-                </button>
+                </Button>
                 <textarea ref={inputRef} value={question}
                   onChange={(e) => setQuestion(e.target.value)}
                   onKeyDown={(e) => {
@@ -501,10 +495,9 @@ export function App() {
                   }}
                   placeholder="输入问题，例如：分析油酸对 COC 的相容性"
                   className="field-sizing-content min-h-[44px] max-h-40 flex-1 resize-none bg-transparent px-2 py-2 text-[13.5px] leading-[1.5] outline-none placeholder:text-[var(--color-ink-3)]" />
-                <button onClick={() => ask()} disabled={busy || !question.trim()}
-                  className="flex h-9 w-9 items-center justify-center rounded-[10px] bg-[var(--color-ink)] text-white transition-opacity hover:opacity-85 disabled:cursor-not-allowed disabled:opacity-25" aria-label="发送">
+                <Button variant="primary" size="icon" className="h-9 w-9 rounded-[10px]" onClick={() => ask()} disabled={busy || !question.trim()} aria-label="发送">
                   {busy ? <Loader2 size={15} className="animate-spin" /> : <ArrowUp size={15} strokeWidth={2.2} />}
-                </button>
+                </Button>
               </div>
               <div className="mt-2 flex items-center justify-between px-1 text-[10.5px] text-[var(--color-ink-3)]">
                 <span>Enter 发送 · Shift+Enter 换行 · 拖入 PDF 入库</span>

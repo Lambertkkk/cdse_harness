@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { Download, Maximize2, X, ZoomIn, ZoomOut } from "lucide-react";
 import { cn } from "../lib/cn";
+import { Button } from "./ui/Button";
 import { ZOOM_STEPS, toggleZoomStep, zoomInStep, zoomOutStep } from "../lib/zoom";
 
 export type ImageDownload = { label: string; href: string };
@@ -64,17 +65,13 @@ export function ZoomableImage({
                 {alt}
               </DialogPrimitive.Title>
               <div className="flex shrink-0 items-center gap-1" aria-label="缩放控制">
-                <button type="button" onClick={zoomOut} disabled={step === 0} title="缩小（-）"
-                  className="grid h-7 w-7 place-items-center rounded-[7px] text-[var(--color-ink-2)] transition-colors hover:bg-[var(--color-rail)] disabled:opacity-35"><ZoomOut size={14} /></button>
+                <Button type="button" variant="ghost" size="icon" onClick={zoomOut} disabled={step === 0} title="缩小（-）"><ZoomOut size={14} /></Button>
                 <span className="w-11 text-center text-[11px] tabular-nums text-[var(--color-ink-3)]">{Math.round(scale * 100)}%</span>
-                <button type="button" onClick={zoomIn} disabled={step === ZOOM_STEPS.length - 1} title="放大（+）"
-                  className="grid h-7 w-7 place-items-center rounded-[7px] text-[var(--color-ink-2)] transition-colors hover:bg-[var(--color-rail)] disabled:opacity-35"><ZoomIn size={14} /></button>
-                <button type="button" onClick={() => setStep(0)} disabled={step === 0} title="适配窗口（0）"
-                  className="rounded-[7px] px-2 py-1 text-[11px] text-[var(--color-ink-2)] transition-colors hover:bg-[var(--color-rail)] disabled:opacity-35">适配</button>
+                <Button type="button" variant="ghost" size="icon" onClick={zoomIn} disabled={step === ZOOM_STEPS.length - 1} title="放大（+）"><ZoomIn size={14} /></Button>
+                <Button type="button" variant="ghost" size="sm" onClick={() => setStep(0)} disabled={step === 0} title="适配窗口（0）">适配</Button>
               </div>
-              <DialogPrimitive.Close aria-label="关闭"
-                className="grid h-7 w-7 shrink-0 place-items-center rounded-[7px] text-[var(--color-ink-3)] transition-colors hover:bg-[var(--color-rail)] hover:text-[var(--color-ink)]">
-                <X size={14} />
+              <DialogPrimitive.Close asChild>
+                <Button variant="ghost" size="icon" aria-label="关闭"><X size={14} /></Button>
               </DialogPrimitive.Close>
             </div>
 
@@ -91,10 +88,11 @@ export function ZoomableImage({
                 {downloads && downloads.length > 0 && (
                   <div className="flex shrink-0 gap-1.5">
                     {downloads.map((d) => (
-                      <a key={d.label} href={d.href} download
-                        className="inline-flex items-center gap-1 rounded-[7px] border border-[var(--color-line-strong)] px-2 py-1 text-[11px] text-[var(--color-ink-2)] transition-colors hover:border-[var(--color-teal)] hover:text-[var(--color-teal)]">
-                        <Download size={11} />{d.label}
-                      </a>
+                      <Button key={d.label} asChild variant="secondary" size="sm">
+                        <a href={d.href} download>
+                          <Download size={11} />{d.label}
+                        </a>
+                      </Button>
                     ))}
                   </div>
                 )}
