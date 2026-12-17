@@ -1,5 +1,8 @@
 import { useEffect, useState } from "react";
 import { api } from "../lib/api";
+import { Button } from "./ui/Button";
+import { Input } from "./ui/Input";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "./ui/Table";
 import { BookOpen, Database, FileUp, RefreshCw, Search, Upload } from "lucide-react";
 
 type Overview = {
@@ -77,22 +80,19 @@ export function CatalogPanel({ showToast }: { showToast: (m: string) => void }) 
         <div className="flex items-center justify-between border-b border-[var(--color-line)] px-3.5 py-2.5">
           <h3 className="m-0 text-[12px] font-semibold text-[var(--color-ink-2)]">清点</h3>
           <div className="flex items-center gap-1">
-            <input value={importDir} onChange={(e) => setImportDir(e.target.value)}
+            <Input value={importDir} onChange={(e) => setImportDir(e.target.value)}
               placeholder="真实数据目录（含 samples.csv/design24.csv）"
-              aria-label="真实实验数据目录"
-              className="w-[210px] rounded-[7px] border border-[var(--color-line-strong)] bg-white px-2 py-1 text-[11px] outline-none placeholder:text-[var(--color-ink-3)] focus:border-[var(--color-teal)]" />
-            <button onClick={() => {
+              aria-label="真实实验数据目录" className="w-[210px] py-1 text-[11px]" />
+            <Button variant="secondary" size="sm" onClick={() => {
               if (!importDir.trim()) { showToast("请先填写真实实验数据目录路径（不再默认导入教学示例）"); return; }
               void run("import", () => api.catalogImport(importDir.trim()), "真实数据已导入");
-            }}
-              disabled={!!busy}
-              className="inline-flex items-center gap-1 rounded-[7px] border border-[var(--color-line-strong)] px-2 py-1 text-[11px] text-[var(--color-ink-2)] transition-colors hover:border-[var(--color-teal)] disabled:opacity-40">
+            }} disabled={!!busy}>
               {busy === "import" ? <RefreshCw size={11} className="animate-spin" /> : <Upload size={11} />}
               导入数据目录
-            </button>
-            <button onClick={load} className="rounded-[7px] px-1.5 py-1 text-[11px] text-[var(--color-ink-3)] hover:text-[var(--color-ink)]" aria-label="刷新">
+            </Button>
+            <Button variant="ghost" size="icon-sm" onClick={load} aria-label="刷新">
               <RefreshCw size={12} />
-            </button>
+            </Button>
           </div>
         </div>
         <div className="space-y-3 p-3.5">
@@ -103,26 +103,22 @@ export function CatalogPanel({ showToast }: { showToast: (m: string) => void }) 
             {number("光学+尺寸薄膜", ov?.n_films_with_optics_and_dimension, !!ov?.missing?.both)}
           </div>
           <div className="flex flex-wrap gap-1.5 text-[11px]">
-            <button onClick={() => run("scan", () => api.litlibScan(), "本地 PDF 已清点")} disabled={!!busy}
-              className="inline-flex items-center gap-1 rounded-[7px] border border-[var(--color-line-strong)] px-2 py-1 text-[var(--color-ink-2)] transition-colors hover:border-[var(--color-teal)] disabled:opacity-40">
+            <Button variant="secondary" size="sm" onClick={() => run("scan", () => api.litlibScan(), "本地 PDF 已清点")} disabled={!!busy}>
               {busy === "scan" ? <RefreshCw size={11} className="animate-spin" /> : <Search size={11} />}
               清点 PDF
-            </button>
-            <button onClick={() => run("pdf", () => api.litlibImport(false), "PDF 题录已入库")} disabled={!!busy}
-              className="inline-flex items-center gap-1 rounded-[7px] border border-[var(--color-line-strong)] px-2 py-1 text-[var(--color-ink-2)] transition-colors hover:border-[var(--color-teal)] disabled:opacity-40">
+            </Button>
+            <Button variant="secondary" size="sm" onClick={() => run("pdf", () => api.litlibImport(false), "PDF 题录已入库")} disabled={!!busy}>
               {busy === "pdf" ? <RefreshCw size={11} className="animate-spin" /> : <FileUp size={11} />}
               题录入库
-            </button>
-            <button onClick={() => run("kb", () => api.litlibImport(true), "PDF 已入知识库")} disabled={!!busy}
-              className="inline-flex items-center gap-1 rounded-[7px] border border-[var(--color-line-strong)] px-2 py-1 text-[var(--color-ink-2)] transition-colors hover:border-[var(--color-teal)] disabled:opacity-40">
+            </Button>
+            <Button variant="secondary" size="sm" onClick={() => run("kb", () => api.litlibImport(true), "PDF 已入知识库")} disabled={!!busy}>
               {busy === "kb" ? <RefreshCw size={11} className="animate-spin" /> : <BookOpen size={11} />}
               入知识库
-            </button>
-            <button onClick={() => run("oa", () => api.litlibImportOa(), "OA 文献库已导入")} disabled={!!busy}
-              className="inline-flex items-center gap-1 rounded-[7px] border border-[var(--color-line-strong)] px-2 py-1 text-[var(--color-ink-2)] transition-colors hover:border-[var(--color-teal)] disabled:opacity-40">
+            </Button>
+            <Button variant="secondary" size="sm" onClick={() => run("oa", () => api.litlibImportOa(), "OA 文献库已导入")} disabled={!!busy}>
               {busy === "oa" ? <RefreshCw size={11} className="animate-spin" /> : <FileUp size={11} />}
               OA 库
-            </button>
+            </Button>
           </div>
           {cov && (
             <div className="text-[11px] text-[var(--color-ink-3)]">
@@ -135,48 +131,45 @@ export function CatalogPanel({ showToast }: { showToast: (m: string) => void }) 
       <section className="rounded-[var(--radius-card)] border border-[var(--color-line)]">
         <div className="flex items-center justify-between gap-2 border-b border-[var(--color-line)] px-3.5 py-2.5">
           <div className="flex items-center gap-1">
-            <button onClick={() => setTab("films")}
-              className={`rounded-[7px] px-2 py-1 text-[12px] transition-colors ${tab === "films" ? "bg-[var(--color-teal-soft)] font-medium text-[var(--color-teal)]" : "text-[var(--color-ink-3)] hover:text-[var(--color-ink)]"}`}>
+            <Button size="sm" variant={tab === "films" ? "accent" : "ghost"} onClick={() => setTab("films")}>
               薄膜 {films.length || ""}
-            </button>
-            <button onClick={() => setTab("papers")}
-              className={`rounded-[7px] px-2 py-1 text-[12px] transition-colors ${tab === "papers" ? "bg-[var(--color-teal-soft)] font-medium text-[var(--color-teal)]" : "text-[var(--color-ink-3)] hover:text-[var(--color-ink)]"}`}>
+            </Button>
+            <Button size="sm" variant={tab === "papers" ? "accent" : "ghost"} onClick={() => setTab("papers")}>
               论文 {papers.length || ""}
-            </button>
+            </Button>
           </div>
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="过滤"
-            className="w-28 rounded-[7px] border border-[var(--color-line-strong)] px-2 py-1 text-[11px] outline-none placeholder:text-[var(--color-ink-3)] focus:border-[var(--color-teal)]" />
+          <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="过滤" className="w-28 py-1 text-[11px]" />
         </div>
         {tab === "films" ? (
           shownFilms.length === 0 ? (
             <div className="py-8 text-center text-[11.5px] text-[var(--color-ink-3)]">还没有薄膜记录</div>
           ) : (
             <div className="max-h-[420px] overflow-auto">
-              <table className="w-full border-collapse text-[11px]">
-                <thead className="sticky top-0 bg-[var(--color-rail)] text-[var(--color-ink-3)]">
-                  <tr>
+              <Table className="text-[11px]">
+                <TableHeader className="sticky top-0">
+                  <TableRow>
                     {["样品", "保持率", "D", "峰位", "FWHM", "薄膜QY"].map((h) => (
-                      <th key={h} className="whitespace-nowrap border-b border-[var(--color-line)] px-2 py-1.5 text-left font-normal">{h}</th>
+                      <TableHead key={h} className="border-b border-[var(--color-line)] py-1.5 font-normal">{h}</TableHead>
                     ))}
-                  </tr>
-                </thead>
-                <tbody>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
                   {shownFilms.map((f) => {
                     const r = retention(f);
                     const d = maxAbs(f.md, f.td);
                     return (
-                      <tr key={f.sample_id} className="border-b border-[var(--color-line)] last:border-0">
-                        <td className="whitespace-nowrap px-2 py-1.5 font-medium text-[var(--color-ink)]">{f.sample_id}</td>
-                        <td className="whitespace-nowrap px-2 py-1.5 tabular-nums text-[var(--color-ink-2)]">{r == null ? "—" : `${r.toFixed(2)}%`}</td>
-                        <td className="whitespace-nowrap px-2 py-1.5 tabular-nums text-[var(--color-ink-2)]">{fmt(d, 3)}</td>
-                        <td className="whitespace-nowrap px-2 py-1.5 tabular-nums text-[var(--color-ink-2)]">{fmt(f.nm, 0)}</td>
-                        <td className="whitespace-nowrap px-2 py-1.5 tabular-nums text-[var(--color-ink-2)]">{fmt(f.width, 0)}</td>
-                        <td className="whitespace-nowrap px-2 py-1.5 tabular-nums text-[var(--color-ink-2)]">{fmt(f.q1, 1)}</td>
-                      </tr>
+                      <TableRow key={f.sample_id} className="border-b border-[var(--color-line)] last:border-0">
+                        <TableCell className="py-1.5 font-medium">{f.sample_id}</TableCell>
+                        <TableCell className="py-1.5 text-[var(--color-ink-2)]">{r == null ? "—" : `${r.toFixed(2)}%`}</TableCell>
+                        <TableCell className="py-1.5 text-[var(--color-ink-2)]">{fmt(d, 3)}</TableCell>
+                        <TableCell className="py-1.5 text-[var(--color-ink-2)]">{fmt(f.nm, 0)}</TableCell>
+                        <TableCell className="py-1.5 text-[var(--color-ink-2)]">{fmt(f.width, 0)}</TableCell>
+                        <TableCell className="py-1.5 text-[var(--color-ink-2)]">{fmt(f.q1, 1)}</TableCell>
+                      </TableRow>
                     );
                   })}
-                </tbody>
-              </table>
+                </TableBody>
+              </Table>
             </div>
           )
         ) : shownPapers.length === 0 ? (

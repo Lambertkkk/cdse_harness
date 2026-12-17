@@ -1,6 +1,10 @@
 import { useEffect, useState } from "react";
 import { BookOpen, Search, Plus, Pencil, Trash2, Check, X, RotateCcw, FileText } from "lucide-react";
 import { api } from "../lib/api";
+import { Badge } from "./ui/Badge";
+import { Button } from "./ui/Button";
+import { Input, Textarea } from "./ui/Input";
+import { Progress } from "./ui/Progress";
 
 type Doc = { id: string; title: string; text: string; source_type: string; source?: string; doi?: string;
   year?: string; venue?: string; tags?: string[]; edited?: boolean; editable?: boolean; deletable?: boolean;
@@ -137,19 +141,20 @@ export function KbPanel({ kbStats, onRefresh, showToast }: { kbStats: any; onRef
         <h3 className="m-0 text-[13px] font-semibold">知识库</h3>
         <div className="flex items-center gap-2 text-[10.5px] text-[var(--color-ink-3)]">
           <span>{kbStats?.n_docs ?? total} 条知识{kbStats?.papers?.n_papers ? ` · 本地论文 ${kbStats.papers.n_papers} 篇（${kbStats.papers.n_chunks} 切片）` : ""}</span>
-          <button onClick={reindex} className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 hover:bg-[#f4f4f5] hover:text-[var(--color-ink)]" title="重建 BM25 索引">
+          <Button variant="ghost" size="xs" onClick={reindex} title="重建 BM25 索引">
             <RotateCcw size={11} /> 重建索引
-          </button>
+          </Button>
         </div>
       </div>
 
       {/* filter tabs */}
       <div className="flex items-center gap-1.5">
         {TYPES.map(([id, label]) => (
-          <button key={id} onClick={() => { setTab(id); setHits(null); }}
-            className={`rounded-full px-2.5 py-1 text-[11px] transition-colors ${tab === id ? "bg-[var(--color-ink)] text-white" : "bg-[#f4f4f5] text-[var(--color-ink-2)] hover:bg-[#e9e9ec]"}`}>
+          <Button key={id} size="sm" variant={tab === id ? "primary" : "secondary"}
+            onClick={() => { setTab(id); setHits(null); }}
+            className={`rounded-full ${tab === id ? "" : "border-transparent bg-[#f4f4f5]"}`}>
             {label}
-          </button>
+          </Button>
         ))}
       </div>
 
@@ -157,13 +162,14 @@ export function KbPanel({ kbStats, onRefresh, showToast }: { kbStats: any; onRef
       <div className="flex gap-1.5">
         <div className="relative flex-1">
           <Search size={12.5} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-[var(--color-ink-3)]" />
-          <input value={q} onChange={(e) => setQ(e.target.value)}
+          <Input value={q} onChange={(e) => setQ(e.target.value)}
             onKeyDown={(e) => { if (e.key === "Enter" && !e.nativeEvent.isComposing) search(); }}
             placeholder={tab ? "在当前分类中过滤…" : "检索知识库…"}
-            className="w-full rounded-[9px] border border-[var(--color-line-strong)] bg-white py-[7px] pl-8 pr-2 text-[12px] outline-none focus:border-[var(--color-teal)]" />
+            className="py-[7px] pl-8 pr-2" />
         </div>
-        <button onClick={search} disabled={searching || !q.trim()}
-          className="rounded-[9px] bg-[var(--color-ink)] px-3 text-[11.5px] font-medium text-white disabled:opacity-30">{searching ? "…" : "检索"}</button>
+        <Button variant="primary" size="md" onClick={search} disabled={searching || !q.trim()}>
+          {searching ? "…" : "检索"}
+        </Button>
       </div>
 
       {/* 本地论文全文库导入 */}
@@ -178,17 +184,13 @@ export function KbPanel({ kbStats, onRefresh, showToast }: { kbStats: any; onRef
                 : "扫描 D:\\CdSe\\CdSe文献2016-2026 的本地 PDF（约 947 篇）建全文索引"}
             </div>
           </div>
-          <button onClick={startImport} disabled={polling || job?.running}
-            className="shrink-0 rounded-[8px] bg-[var(--color-ink)] px-2.5 py-1.5 text-[11px] font-medium text-white transition-opacity hover:opacity-85 disabled:opacity-40">
+          <Button variant="primary" size="sm" onClick={startImport} disabled={polling || job?.running}>
             {job?.running || polling ? "导入中…" : kbStats?.papers?.n_papers ? "继续导入（补缺）" : "开始导入"}
-          </button>
+          </Button>
         </div>
         {(job?.running || polling || (job && job.done > 0)) && (
           <div className="space-y-1">
-            <div className="h-1.5 overflow-hidden rounded-full bg-[var(--color-rail)]">
-              <div className="h-full rounded-full bg-[var(--color-teal)] transition-all"
-                style={{ width: `${job?.total ? Math.min(100, Math.round(((job.done || 0) / job.total) * 100)) : 0}%` }} />
-            </div>
+            <Progress value={job?.total ? Math.round(((job.done || 0) / job.total) * 100) : 0} label="论文导入进度" className="rounded-full" />
             <div className="flex justify-between text-[10px] text-[var(--color-ink-3)]">
               <span>{job?.done || 0}/{job?.total || "…"} · 新增 {job?.imported || 0} · 跳过 {job?.skipped || 0} · 切片 {job?.chunks || 0}</span>
             </div>
@@ -199,26 +201,21 @@ export function KbPanel({ kbStats, onRefresh, showToast }: { kbStats: any; onRef
       </div>
 
       <div className="flex items-center gap-2">
-        <button onClick={() => setAdding((v) => !v)}
-          className="inline-flex items-center gap-1 rounded-md border border-[var(--color-line-strong)] px-2 py-1 text-[11px] text-[var(--color-ink-2)] hover:border-[var(--color-teal)] hover:text-[var(--color-teal)]">
+        <Button variant="secondary" size="sm" onClick={() => setAdding((v) => !v)}
+          className="hover:border-[var(--color-teal)] hover:text-[var(--color-teal)]">
           <Plus size={12} /> 新增笔记
-        </button>
-        <button onClick={() => load()} className="text-[11px] text-[var(--color-ink-3)] hover:text-[var(--color-ink)]">刷新列表</button>
+        </Button>
+        <Button variant="ghost" size="sm" onClick={() => load()}>刷新列表</Button>
       </div>
 
       {adding && (
         <div className="space-y-2 rounded-[10px] border border-[var(--color-line)] bg-[#fafafa] p-2.5">
-          <input value={newDoc.title} onChange={(e) => setNewDoc({ ...newDoc, title: e.target.value })} placeholder="标题"
-            className="w-full rounded-[8px] border border-[var(--color-line-strong)] bg-white px-2 py-1.5 text-[12px] outline-none focus:border-[var(--color-teal)]" />
-          <textarea value={newDoc.text} onChange={(e) => setNewDoc({ ...newDoc, text: e.target.value })} rows={4} placeholder="正文"
-            className="w-full resize-none rounded-[8px] border border-[var(--color-line-strong)] bg-white px-2 py-1.5 text-[12px] outline-none focus:border-[var(--color-teal)]" />
+          <Input value={newDoc.title} onChange={(e) => setNewDoc({ ...newDoc, title: e.target.value })} placeholder="标题" />
+          <Textarea value={newDoc.text} onChange={(e) => setNewDoc({ ...newDoc, text: e.target.value })} rows={4} placeholder="正文" />
           <div className="flex gap-2">
-            <input value={newDoc.tags} onChange={(e) => setNewDoc({ ...newDoc, tags: e.target.value })} placeholder="标签（逗号分隔）"
-              className="min-w-0 flex-1 rounded-[8px] border border-[var(--color-line-strong)] bg-white px-2 py-1 text-[11.5px] outline-none focus:border-[var(--color-teal)]" />
-            <input value={newDoc.doi} onChange={(e) => setNewDoc({ ...newDoc, doi: e.target.value })} placeholder="DOI（可选）"
-              className="min-w-0 flex-1 rounded-[8px] border border-[var(--color-line-strong)] bg-white px-2 py-1 text-[11.5px] outline-none focus:border-[var(--color-teal)]" />
-            <button onClick={add} disabled={!newDoc.title.trim() || !newDoc.text.trim()}
-              className="rounded-[8px] bg-[var(--color-ink)] px-3 text-[11.5px] font-medium text-white disabled:opacity-30">保存</button>
+            <Input value={newDoc.tags} onChange={(e) => setNewDoc({ ...newDoc, tags: e.target.value })} placeholder="标签（逗号分隔）" className="min-w-0 flex-1" />
+            <Input value={newDoc.doi} onChange={(e) => setNewDoc({ ...newDoc, doi: e.target.value })} placeholder="DOI（可选）" className="min-w-0 flex-1" />
+            <Button variant="primary" size="md" onClick={add} disabled={!newDoc.title.trim() || !newDoc.text.trim()}>保存</Button>
           </div>
         </div>
       )}
@@ -228,7 +225,7 @@ export function KbPanel({ kbStats, onRefresh, showToast }: { kbStats: any; onRef
         <div className="space-y-2">
           <div className="flex items-center justify-between text-[10.5px] text-[var(--color-ink-3)]">
             <span>检索命中 {hits.length} 条（含本地论文全文）</span>
-            <button onClick={() => setHits(null)} className="hover:text-[var(--color-ink)]">返回列表</button>
+            <Button variant="ghost" size="xs" onClick={() => setHits(null)}>返回列表</Button>
           </div>
           {hits.map((h, i) => (
             <div key={h.id || i} className="rounded-[10px] border border-[var(--color-line)] bg-white p-2.5">
@@ -255,17 +252,13 @@ export function KbPanel({ kbStats, onRefresh, showToast }: { kbStats: any; onRef
             if (isEditing) {
               return (
                 <div key={d.id} className="space-y-2 rounded-[10px] border border-[var(--color-teal-line)] bg-white p-2.5">
-                  <input value={draft.title} onChange={(e) => setDraft({ ...draft, title: e.target.value })} placeholder="标题"
-                    className="w-full rounded-[8px] border border-[var(--color-line-strong)] px-2 py-1.5 text-[12px] font-medium outline-none focus:border-[var(--color-teal)]" />
-                  <textarea value={draft.text} onChange={(e) => setDraft({ ...draft, text: e.target.value })} rows={6}
-                    className="w-full resize-none rounded-[8px] border border-[var(--color-line-strong)] px-2 py-1.5 text-[12px] leading-relaxed outline-none focus:border-[var(--color-teal)]" />
+                  <Input value={draft.title} onChange={(e) => setDraft({ ...draft, title: e.target.value })} placeholder="标题" className="font-medium" />
+                  <Textarea value={draft.text} onChange={(e) => setDraft({ ...draft, text: e.target.value })} rows={6} className="leading-relaxed" />
                   <div className="flex gap-2">
-                    <input value={draft.tags} onChange={(e) => setDraft({ ...draft, tags: e.target.value })} placeholder="标签（逗号分隔）"
-                      className="min-w-0 flex-1 rounded-[8px] border border-[var(--color-line-strong)] px-2 py-1 text-[11.5px] outline-none focus:border-[var(--color-teal)]" />
-                    <input value={draft.doi} onChange={(e) => setDraft({ ...draft, doi: e.target.value })} placeholder="DOI"
-                      className="min-w-0 flex-1 rounded-[8px] border border-[var(--color-line-strong)] px-2 py-1 text-[11.5px] outline-none focus:border-[var(--color-teal)]" />
-                    <button onClick={() => saveEdit(d.id)} className="inline-flex items-center gap-1 rounded-[8px] bg-[var(--color-ink)] px-2.5 text-[11.5px] font-medium text-white"><Check size={12} /> 保存</button>
-                    <button onClick={() => setEditing(null)} className="btn-ghost px-2 text-[11.5px]"><X size={13} /></button>
+                    <Input value={draft.tags} onChange={(e) => setDraft({ ...draft, tags: e.target.value })} placeholder="标签（逗号分隔）" className="min-w-0 flex-1" />
+                    <Input value={draft.doi} onChange={(e) => setDraft({ ...draft, doi: e.target.value })} placeholder="DOI" className="min-w-0 flex-1" />
+                    <Button variant="primary" size="sm" onClick={() => saveEdit(d.id)}><Check size={12} /> 保存</Button>
+                    <Button variant="ghost" size="icon-sm" onClick={() => setEditing(null)} aria-label="取消编辑"><X size={13} /></Button>
                   </div>
                 </div>
               );
@@ -284,16 +277,16 @@ export function KbPanel({ kbStats, onRefresh, showToast }: { kbStats: any; onRef
                     <p className="m-0 mt-1 line-clamp-2 text-[11px] leading-relaxed text-[var(--color-ink-2)]">{d.text}</p>
                     {(d.tags || []).length > 0 && (
                       <div className="mt-1.5 flex flex-wrap gap-1">
-                        {(d.tags || []).slice(0, 6).map((t) => <span key={t} className="rounded bg-[#f4f4f5] px-1.5 py-px text-[9.5px] text-[var(--color-ink-2)]">{t}</span>)}
+                        {(d.tags || []).slice(0, 6).map((t) => <Badge key={t} variant="neutral">{t}</Badge>)}
                       </div>
                     )}
                   </div>
                   <div className="flex shrink-0 items-center gap-0.5 opacity-0 transition-opacity group-hover:opacity-100">
                     {(d.editable ?? true) && (
-                      <button onClick={() => startEdit(d)} title="编辑" className="btn-ghost grid h-7 w-7 place-items-center"><Pencil size={12.5} /></button>
+                      <Button variant="ghost" size="icon-sm" onClick={() => startEdit(d)} title="编辑" aria-label="编辑"><Pencil size={12.5} /></Button>
                     )}
                     {(d.deletable ?? false) && (
-                      <button onClick={() => remove(d)} title="删除" className="btn-ghost grid h-7 w-7 place-items-center hover:!text-[var(--color-danger)]"><Trash2 size={12.5} /></button>
+                      <Button variant="danger" size="icon-sm" onClick={() => remove(d)} title="删除" aria-label="删除"><Trash2 size={12.5} /></Button>
                     )}
                   </div>
                 </div>
@@ -307,14 +300,13 @@ export function KbPanel({ kbStats, onRefresh, showToast }: { kbStats: any; onRef
       <div className="flex items-end gap-2 border-t border-[var(--color-line)] pt-3">
         <label className="min-w-0 flex-1">
           <span className="mb-1 block text-[10px] text-[var(--color-ink-3)]">按 PDF 文件名删除全部切片（如 paper.pdf）</span>
-          <input value={pdfFile} onChange={(e) => setPdfFile(e.target.value)} placeholder="paper.pdf"
-            className="w-full rounded-[8px] border border-[var(--color-line-strong)] px-2 py-1 text-[11.5px] outline-none focus:border-[var(--color-teal)]" />
+          <Input value={pdfFile} onChange={(e) => setPdfFile(e.target.value)} placeholder="paper.pdf" />
         </label>
-        <button onClick={async () => {
+        <Button variant="secondary" size="sm" onClick={async () => {
           if (!pdfFile.trim()) return;
           try { const r = await api.kbDeletePdf(pdfFile.trim()); await load(); onRefresh(); showToast(`已删除 ${r.removed} 条切片`); }
           catch (e: any) { showToast(String(e?.message || e)); }
-        }} className="rounded-[8px] border border-[var(--color-line-strong)] px-2.5 py-1.5 text-[11px] text-[var(--color-ink-2)] hover:border-[var(--color-danger)] hover:text-[var(--color-danger)]">删除 PDF 切片</button>
+        }} className="hover:border-[var(--color-danger)] hover:text-[var(--color-danger)]">删除 PDF 切片</Button>
       </div>
     </div>
   );
@@ -322,8 +314,8 @@ export function KbPanel({ kbStats, onRefresh, showToast }: { kbStats: any; onRef
 
 function TypeChip({ t }: { t?: string }) {
   if (!t) return null;
-  const cls = t === "curated_knowledge" ? "bg-indigo-50 text-indigo-700"
-    : t === "user_note" ? "bg-emerald-50 text-emerald-700"
-    : t === "local_paper" ? "bg-rose-50 text-rose-700" : "bg-sky-50 text-sky-700";
-  return <span className={`rounded px-1.5 py-px text-[9.5px] font-medium ${cls}`}>{LABEL[t] || t}</span>;
+  const variant = t === "curated_knowledge" ? "accent" as const
+    : t === "user_note" ? "emerald" as const
+    : t === "local_paper" ? "rose" as const : "sky" as const;
+  return <Badge variant={variant}>{LABEL[t] || t}</Badge>;
 }

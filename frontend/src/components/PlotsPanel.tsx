@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import { api } from "../lib/api";
 import { Download, Image as ImageIcon, RotateCcw, BarChart3 } from "lucide-react";
 import { ZoomableImage } from "./ImageZoom";
+import { Button } from "./ui/Button";
+import { Input } from "./ui/Input";
 
 type PlotItem = {
   dir: string; name: string; kind?: string; caption?: string; created?: number;
@@ -69,19 +71,17 @@ export function PlotsPanel({ showToast }: { showToast: (m: string) => void }) {
         <div className="space-y-2.5 p-3.5">
           <div className="flex flex-wrap gap-1.5">
             {KINDS.map((k) => (
-              <button key={k.id} onClick={() => generate(k.id)} disabled={!!busy}
-                className="inline-flex items-center gap-1.5 rounded-[8px] border border-[var(--color-line-strong)] bg-white px-2.5 py-1.5 text-[12px] text-[var(--color-ink-2)] transition-colors hover:border-[var(--color-teal)] hover:text-[var(--color-ink)] disabled:opacity-40">
+              <Button key={k.id} variant="secondary" size="sm" onClick={() => generate(k.id)} disabled={!!busy}>
                 {busy === k.id ? <RotateCcw size={12} className="animate-spin" /> : <BarChart3 size={12} />}
                 {k.label}
-              </button>
+              </Button>
             ))}
           </div>
           <div className="text-[10.5px] leading-relaxed text-[var(--color-ink-3)]">
             数据文件（必填，Brus 曲线除外）：把真实实验 CSV 拖进窗口上传后填路径，如 data/uploads/PL.csv；未填将直接报错，不再用教学数据兜底。
           </div>
-          <input value={dataPath} onChange={(e) => setDataPath(e.target.value)}
-            placeholder="真实数据文件路径（相对仓库或白名单绝对路径）"
-            className="w-full rounded-[8px] border border-[var(--color-line-strong)] bg-white px-2.5 py-1.5 text-[12px] outline-none placeholder:text-[var(--color-ink-3)] focus:border-[var(--color-teal)]" />
+          <Input value={dataPath} onChange={(e) => setDataPath(e.target.value)}
+            placeholder="真实数据文件路径（相对仓库或白名单绝对路径）" />
         </div>
       </section>
 
@@ -91,7 +91,7 @@ export function PlotsPanel({ showToast }: { showToast: (m: string) => void }) {
             <h3 className="m-0 whitespace-nowrap text-[12px] font-semibold text-[var(--color-ink-2)]">
               {KINDS.find((k) => k.id === open.kind)?.label || open.kind || "图表"}
             </h3>
-            <button onClick={() => setOpen(null)} className="text-[11px] text-[var(--color-ink-3)] hover:text-[var(--color-ink)]">关闭</button>
+            <Button variant="ghost" size="xs" onClick={() => setOpen(null)}>关闭</Button>
           </div>
           <div className="space-y-2.5 p-3.5">
             <ZoomableImage src={assetUrl(open.png)} alt={open.caption || open.name} caption={open.caption}
@@ -102,15 +102,21 @@ export function PlotsPanel({ showToast }: { showToast: (m: string) => void }) {
               ].filter(Boolean) as { label: string; href: string }[]} />
             {open.caption && <p className="m-0 text-[11.5px] leading-relaxed text-[var(--color-ink-2)]">{open.caption}</p>}
             <div className="flex flex-wrap gap-1.5">
-              <a href={assetUrl(open.png)} download className="inline-flex items-center gap-1 rounded-[8px] border border-[var(--color-line-strong)] px-2 py-1 text-[11px] text-[var(--color-ink-2)] hover:border-[var(--color-teal)]">
-                <Download size={11} /> PNG
-              </a>
-              <a href={assetUrl(open.svg)} download className="inline-flex items-center gap-1 rounded-[8px] border border-[var(--color-line-strong)] px-2 py-1 text-[11px] text-[var(--color-ink-2)] hover:border-[var(--color-teal)]">
-                <Download size={11} /> SVG
-              </a>
-              <a href={assetUrl(open.csv)} download className="inline-flex items-center gap-1 rounded-[8px] border border-[var(--color-line-strong)] px-2 py-1 text-[11px] text-[var(--color-ink-2)] hover:border-[var(--color-teal)]">
-                <Download size={11} /> CSV
-              </a>
+              <Button asChild variant="secondary" size="sm">
+                <a href={assetUrl(open.png)} download>
+                  <Download size={11} /> PNG
+                </a>
+              </Button>
+              <Button asChild variant="secondary" size="sm">
+                <a href={assetUrl(open.svg)} download>
+                  <Download size={11} /> SVG
+                </a>
+              </Button>
+              <Button asChild variant="secondary" size="sm">
+                <a href={assetUrl(open.csv)} download>
+                  <Download size={11} /> CSV
+                </a>
+              </Button>
             </div>
           </div>
         </section>
@@ -132,7 +138,7 @@ export function PlotsPanel({ showToast }: { showToast: (m: string) => void }) {
       <section className="rounded-[var(--radius-card)] border border-[var(--color-line)]">
         <div className="flex items-center justify-between border-b border-[var(--color-line)] px-3.5 py-2.5">
           <h3 className="m-0 text-[12px] font-semibold text-[var(--color-ink-2)]">图库</h3>
-          <button onClick={load} className="text-[11px] text-[var(--color-ink-3)] hover:text-[var(--color-ink)]">刷新</button>
+          <Button variant="ghost" size="xs" onClick={load}>刷新</Button>
         </div>
         {items.length === 0 ? (
           <div className="flex flex-col items-center gap-1.5 py-8 text-[var(--color-ink-3)]">
