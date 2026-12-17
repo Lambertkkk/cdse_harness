@@ -1,0 +1,178 @@
+TY  - JOUR
+TI  - LLM-Driven Synthesis Planning for Quantum Dot Materials Development
+AU  - Choi, So Eun
+AU  - Jang, MiYoung
+AU  - Yoon, SoHee
+AU  - Yoo, SangHyun
+AU  - Ahn, Jooyeon
+AU  - Kim, Minho
+AU  - Kim, Ho-Gyeong
+AU  - Jung, Yebin
+AU  - Park, Seongeon
+AU  - Kim, Young-Seok
+AU  - Kim, Taekhoon
+PY  - 2025
+JO  - Journal of Chemical Information and Modeling
+DO  - 10.1021/acs.jcim.4c01529
+UR  - https://doi.org/10.1021/acs.jcim.4c01529
+N1  - 中文导读（编写摘要）｜结合合成方案生成和性质预测，六组验证均改善至少一个指标，三组推进帕累托前沿。
+ER  - 
+
+TY  - JOUR
+TI  - Understanding Hot Injection Quantum Dot Synthesis Outcomes Using Automated High-Throughput Experiment Platforms and Machine Learning
+AU  - Xu, Rui Hua Jeff
+AU  - Keating, Logan P.
+AU  - Vikram, Ajit
+AU  - Shim, Moonsub
+AU  - Kenis, Paul J. A.
+PY  - 2024
+JO  - Chemistry of Materials
+DO  - 10.1021/acs.chemmater.3c02751
+UR  - https://doi.org/10.1021/acs.chemmater.3c02751
+N1  - 中文导读（编写摘要）｜基于自动化CdSe热注入数据比较算法、数据量及噪声，级联方法在该数据集的半峰宽预测中优于直接预测。
+ER  - 
+
+TY  - JOUR
+TI  - Machine Learning Tools to Predict Hot Injection Syntheses Outcomes for II–VI and IV–VI Quantum Dots
+AU  - Baum, Fábio
+AU  - Pretto, Tatiane
+AU  - Köche, Ariadne
+AU  - Santos, Marcos José Leite
+PY  - 2020
+JO  - The Journal of Physical Chemistry C
+DO  - 10.1021/acs.jpcc.0c05993
+UR  - https://doi.org/10.1021/acs.jpcc.0c05993
+N1  - 中文导读（编写摘要）｜从多种量子点文献学习反应条件与粒径关系，识别时间、温度和金属前驱体等重要变量。
+ER  - 
+
+TY  - JOUR
+TI  - Deep Learning Models for Colloidal Nanocrystal Synthesis
+AU  - Gu, Kai
+AU  - Liang, Yingping
+AU  - Su, Jiaming
+AU  - Sun, Peihan
+AU  - Peng, Jia
+AU  - Miao, Naihua
+AU  - Sun, Zhimei
+AU  - Fu, Ying
+AU  - Zhong, Haizheng
+AU  - Zhang, Jun
+PY  - 2025
+JO  - ACS Nano
+DO  - 10.1021/acsnano.5c09134
+UR  - https://doi.org/10.1021/acsnano.5c09134
+N1  - 中文导读（编写摘要）｜联合TEM图像和3508条合成方案预测纳米晶粒径和形貌，适合参考其图文配对方法。
+ER  - 
+
+TY  - JOUR
+TI  - Autonomous multi-robot synthesis and optimization of metal halide perovskite nanocrystals
+AU  - Xu, Jinge
+AU  - Moran, Christopher H. J.
+AU  - Ghorai, Arup
+AU  - Bateni, Fazel
+AU  - Bennett, Jeffery A.
+AU  - Mukhin, Nikolai
+AU  - Latif, Koray
+AU  - Cahn, Andrew
+AU  - Jha, Pragyan
+AU  - Licona, Fernando Delgado
+AU  - Sadeghi, Sina
+AU  - Politi, Lior
+AU  - Abolhasani, Milad
+PY  - 2025
+JO  - Nature Communications
+DO  - 10.1038/s41467-025-63209-4
+UR  - https://doi.org/10.1038/s41467-025-63209-4
+N1  - 中文导读（编写摘要）｜Rainbow平台在指定发射能量下协同优化量子产率与谱线宽度，材料为卤化物钙钛矿。
+ER  - 
+
+TY  - JOUR
+TI  - Extracting accurate materials data from research papers with conversational language models and prompt engineering
+AU  - Polak, Maciej P.
+AU  - Morgan, Dane
+PY  - 2024
+JO  - Nature Communications
+DO  - 10.1038/s41467-024-45914-8
+UR  - https://doi.org/10.1038/s41467-024-45914-8
+N1  - 中文导读（编写摘要）｜ChatExtract通过定位、抽取、复问校验降低错误。需另测跨表和跨样品错配率。
+ER  - 
+
+TY  - JOUR
+TI  - ChemGraph as an agentic framework for computational chemistry workflows
+AU  - Pham, Thang D.
+AU  - Tanikanti, Aditya
+AU  - Keçeli, Murat
+PY  - 2026
+JO  - Communications Chemistry
+DO  - 10.1038/s42004-025-01776-9
+UR  - https://doi.org/10.1038/s42004-025-01776-9
+N1  - 中文导读（编写摘要）｜将自然语言的计算任务拆分为工具调用并传递中间结果，可参考其计算任务编排思路。
+ER  - 
+
+TY  - JOUR
+TI  - Multifunctional polyimide performance prediction based on explainable machine learning
+AU  - Wang, Suisui
+AU  - Zhang, Tianyong
+AU  - Zhang, Han
+AU  - Zhu, Wenxuan
+AU  - Gu, Zixu
+AU  - Huang, Xufeng
+AU  - Zhang, Hande
+AU  - Li, Bin
+AU  - Zhang, Jianhua
+PY  - 2025
+JO  - Smart Molecules
+DO  - 10.1002/smo2.70020
+UR  - https://doi.org/10.1002/smo2.70020
+N1  - 中文导读（编写摘要）｜聚酰亚胺多性质筛选与验证，覆盖Tg、截止波长和CTE，不能直接迁移至COC。
+ER  - 
+
+TY  - JOUR
+TI  - Chemically resistant and thermally stable quantum dots prepared by shell encapsulation with cross-linkable block copolymer ligands
+AU  - Ko, Jaewan
+AU  - Jeong, Byeong Guk
+AU  - Chang, Jun Hyuk
+AU  - Joung, Joonyoung F.
+AU  - Yoon, Suk-Young
+AU  - Lee, Doh C.
+AU  - Park, Sungnam
+AU  - Huh, June
+AU  - Yang, Heesun
+AU  - Bae, Wan Ki
+AU  - Jang, Se Gyu
+AU  - Bang, Joona
+PY  - 2020
+JO  - NPG Asia Materials
+DO  - 10.1038/s41427-020-0200-4
+UR  - https://doi.org/10.1038/s41427-020-0200-4
+N1  - 中文导读（编写摘要）｜交联嵌段聚合物保护量子点，比较交联条件对PLQY的影响，未证明低涨缩。
+ER  - 
+
+TY  - JOUR
+TI  - Realizing Rec. 2020 color gamut with quantum dot displays
+AU  - Zhu, Ruidong
+AU  - Luo, Zhenyue
+AU  - Chen, Haiwei
+AU  - Dong, Yajie
+AU  - Wu, Shin-Tson
+PY  - 2015
+JO  - Optics Express
+DO  - 10.1364/OE.23.023680
+UR  - https://doi.org/10.1364/OE.23.023680
+N1  - 中文导读（编写摘要）｜光致发光显示应同时考虑发射谱和滤色片，论文为显示仿真。
+ER  - 
+
+TY  - JOUR
+TI  - Modeling of internal residual stress in linear and branched polyethylene films during cast film extrusion: Towards a prediction of heat-shrinkability
+AU  - Bourg, V.
+AU  - Ienny, P.
+AU  - Caro-Bretelle, A.S.
+AU  - Le Moigne, N.
+AU  - Guillard, V.
+AU  - Bergeret, A.
+PY  - 2019
+JO  - Journal of Materials Processing Technology
+DO  - 10.1016/j.jmatprotec.2019.04.002
+UR  - https://doi.org/10.1016/j.jmatprotec.2019.04.002
+N1  - 中文导读（编写摘要）｜用黏弹模型分析聚乙烯薄膜拉伸残余应力与热收缩，为构建独立的热史模型提供依据。
+ER  - 

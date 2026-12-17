@@ -1,0 +1,11 @@
+canonical_name,chinese_name,abbreviations,binding_type,headgroup,smiles,typical_role,notes,status
+oleic_acid,油酸,OA;oleic acid,X-type,carboxylate,CCCCCCCCC=CCCCCCCCC(=O)O,CdSe 常用配体,C18:1 长不饱和链;缩写OA须结合上下文,confirmed
+oleylamine,油胺,OLA;OAm,L-type,amine,CCCCCCCCC=CCCCCCCCCN,常用胺配体,C18:1,confirmed
+tri-octylphosphine,三辛基膦,TOP,L-type,phosphine,CCCCCCCCP(CCCCCCCC)CCCCCCCC,Se前驱体溶剂/配体,兼溶剂时在合成字段另记,candidate
+tri-octylphosphine_oxide,三辛基膦氧化物,TOPO,L-type,phosphine_oxide,CCCCCCCCP(=O)(CCCCCCCC)CCCCCCCC,经典配体,P=O极性头基易与TOP混,candidate
+1-dodecanethiol,十二硫醇,DDT,X-type,thiol,CCCCCCCCCCCCS,硫醇配体,强结合;是否引入陷阱须看原文结论,confirmed
+phosphonic_acid_longchain,长链膦酸,ODPA,X-type,phosphonic_acid,CCCCCCCCCCCCCCCCCCP(=O)(O)O,强结合配体类,具体链长以原文为准,candidate
+short_chain_carboxylic_acid,短链羧酸示例类,hexanoic acid,X-type,carboxylate,CCCCCC(=O)O,短链对照类,位阻弱的对照示例,candidate
+zwitterionic_ligand,两性离子配体,zwitterionic,Z-type-related,zwitterionic,CC[N+](C)(C)CCCS(=O)(=O)[O-],胶体稳定策略,示例为磺基甜菜碱类;须绑定具体化学名行,candidate
+halide_inorganic,卤化物无机钝化,halide,X-type(inorganic),halide,,无机表面钝化,无有机尾链,candidate
+polymeric_ligand,聚合物配体,polymeric ligand,varies,varies,,聚合物壳/配体,结构未定时标高不确定,candidate

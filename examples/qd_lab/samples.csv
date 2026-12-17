@@ -1,0 +1,4 @@
+sample,parent,state,source,locator,kind,review
+S,,solution,DEMO,PL.csv#solution,synthetic,checked
+A,S,film,DEMO,PL.csv#A,synthetic,checked
+B,S,film,DEMO,PL.csv#B,synthetic,checked

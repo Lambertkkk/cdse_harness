@@ -1,0 +1,3 @@
+case_id,L_mm,alpha_ppmK,T0_C,T1_C,delta_mm,kind
+check30,1000,30,25,85,1.8,synthetic
+check50,1000,50,25,85,3,synthetic

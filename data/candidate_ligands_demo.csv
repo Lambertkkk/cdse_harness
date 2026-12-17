@@ -1,0 +1,9 @@
+ligand_input,smiles,note
+OA,,油酸 C18 羧酸类(基线候选)
+OLA,,油胺 C18 胺类
+TOPO,,三辛基膦氧化物
+DDT,,十二硫醇(硫醇风险旗标演示)
+ODPA,,长链膦酸类
+hexanoic acid,,短链羧酸对照(预期非极性基质中位阻弱)
+zwitterionic,,两性离子(极性头基对照)
+halide,,卤化物无机钝化(无尾链对照)

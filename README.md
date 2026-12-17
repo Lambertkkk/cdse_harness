@@ -1,0 +1,354 @@
+# CdSe Research Harness · 量子点研究工台
+
+面向 **胶体半导体纳米晶（CdSe 主线，CsPbBr3 / InP 对照）** 的开源领域 agent harness：
+桌面端（Electron + React 19 + Tailwind v4 + Radix）+ 本地 Python 工具层（**58 个**确定工具 + 24 个 COMSOL MCP 工具，共 **82 个**）+ LLM 工具循环（模型走 Trae 登录态积分，可切换模型）。
+**主对话不再有离线规则模式**：对话一律经模型（未配置时明确报错，不静默回落）；
+本地确定性工具（光谱/逆向/批量/配体发现/批次/知识库）放在侧栏「自动化」区与右栏，不消耗模型。
+
+> 定位：不是聊天机器人，而是「**读谱 → 查配体/文献 → 预测/逆向设计 → 记实验 → 可追溯**」的领域工作流。
+> 所有数值带 `source_type`；启发式分数 ≠ 实测；模型有适用域。
+
+## 知识库与 RAG
+
+- `backend/cdse_harness/kb.py`：BM25 检索（中英混合分词），离线可用，启动约 1 秒。
+- 语料：**35 条 curated CdSe/量子点前沿知识**（限域/Brus 参数/热注入/前驱体/X-L-Z 配体/配体交换/核壳/缺陷/PLQY/FWHM/相/纳米片/掺杂/表征/稳定性/COC 界面/DOE/安全/PerovAgent/公开基准等）
+  + **本地宽层语料 8,180 条标题+摘要**（自动接入 `../CdSe_QD_KG_Project/02_文献数据库`）
+  + 用户笔记 / PDF 抽取切片（`data/kb_extra.jsonl`，持久化）。
+- 对话自动 RAG：每次提问检索 top-6 片段注入系统上下文，响应带 `kb_hits` 并在界面显示来源类型/DOI；模型也会按需调用 `kb_search`。
+- 右栏「知识库」页：分类浏览（全部/精选知识/我的笔记/文献·PDF）、BM25 检索、新增笔记、**编辑/删除/重建索引**、按 PDF 文件名批量删除切片、语料构成统计。
+- 可管理范围：`user_note` 与 PDF 切片可改可删；`curated_knowledge` 可改不可删（修改以覆盖形式持久化到 `data/kb_extra.jsonl`，启动时优先于内置条目）；宽层语料 `literature_evidence`（非 PDF 切片）只读。
+- 接口：`GET /api/kb/list`、`POST /api/kb/update`、`POST /api/kb/delete`、`POST /api/kb/delete_pdf`、`POST /api/kb/reindex`、`POST /api/kb/add_note`、`POST /api/kb/search`。
+
+## 模型选择（同 DSH 的 Trae 渠道）
+
+- 顶栏两个下拉：**插件**（`Trae · DSH 桥接`）和**模型**（`/api/models` 实时拉取，39 个模型：DeepSeek-V4-Pro / deepseek-v4.1-flash / glm-5.4 / kimi-k3 / minimax-m3 / Doubao-Seed-2.1-Pro …，显示倍率），选择持久化到 localStorage。
+- 请求体 `{question, plugin, model}` → 后端按插件清单解析 token 与 baseURL，模型按用户所选覆盖默认值。
+- 离线开关已移除；未配置模型时 `/api/chat` 返回明确错误，不回落规则路由。
+
+## 架构
+
+```
+桌面端 (Electron 33 / React 19 / Tailwind v4 / Radix)
+  ├─ 左栏：会话列表 + 数据状态（证据行数/专利/批次/技能/工具）
+  ├─ 中栏：对话流（工具调用行、Markdown+表格渲染、来源标记）+ 输入框
+  └─ 右栏「材料面板」：结果卡 / 证据 / 模型(逆向设计 + PerovAgent 式配体发现)
+                      / 光谱 / 文献 / 批次 / 插件
+        │  HTTP (127.0.0.1:8777)
+Python 服务 (stdlib http.server, 仅回环)
+  ├─ service.py     : 工具扩展 + 事件流 + LLM function-calling 工具循环
+  ├─ spectra.py     : CSV/TXT/XLSX 读谱、单高斯峰拟合、FWHM、Brus 粒径
+  ├─ notebook.py    : SQLite 实验批次库 + 自然语言简化过滤查询
+  ├─ literature.py  : pypdf 文本 → 规则抽取配方/性能字段 + 原文定位 + pending 审核
+  ├─ discovery.py   : PerovAgent 式配体发现循环（探索/利用、录用闸、SMARTS 原则、混杂审计）
+  ├─ providers.py   : 插件/供应商配置（rule 同 Witness plugin.json，token 仅服务端读）
+  └─ qdagent 核心  : 配体词表/RDKit 描述符/COC 初筛/文献检索/专利样本/配方 RF 模型
+```
+
+## 快速开始
+
+> 位置：本仓库现位于 `D:\CdSe\CdSe-Research-Harness`（2026-12-17 从桌面整体迁入 `D:\CdSe\`）。
+> 同目录还有 `CdSe_QD_KG_Project`、`CdSe文献2016-2026`、`LigandLens_CdSe` 等项目，见 `D:\CdSe\README.md`。
+
+```powershell
+cd D:\CdSe\CdSe-Research-Harness
+pip install -r requirements.txt         # numpy scipy scikit-learn openpyxl pypdf rdkit
+npm install                              # 前端 + Electron
+
+# 方式 A：桌面端（自动起后端 + 窗口）
+npm start
+
+# 方式 B：只起后端（浏览器也能打开 http://127.0.0.1:8777/）
+$env:PYTHONPATH="backend"; $env:PYTHONIOENCODING="utf-8"
+python -m cdse_harness.server 8777
+```
+
+> Windows 注意：若 shell 里设了 `ELECTRON_RUN_AS_NODE=1`（某些终端会继承），Electron 会被当成 Node 跑导致启动报错。
+> 启动桌面端前执行 `Remove-Item Env:ELECTRON_RUN_AS_NODE` 或从普通终端 `npm start`。
+
+测试：
+
+```powershell
+$env:PYTHONPATH="backend"; $env:PYTHONIOENCODING="utf-8"
+python -m pytest tests -q        # 128 passed, 1 skipped
+npx tsc --noEmit && npx vite build
+```
+
+## 模型接入（插件，规则同 Witness）
+
+`plugin.json` 放在 `.harness/plugins/<name>/plugin.json` 或 `~/.cdse-harness/plugins/<name>/plugin.json`：
+
+```json
+{
+  "name": "trae-dsh",
+  "provider": {
+    "id": "trae",
+    "label": "Trae · DSH 桥接",
+    "baseURL": "http://127.0.0.1:56816/plugins/qdagent-trae-bridge/v2/v1",
+    "defaultModel": "deepseek-v4.1-flash",
+    "keyEnv": "TRAE_BRIDGE_TOKEN",
+    "auth": { "file": "~/.dsh/.qdagent-bridge-token", "format": "raw" },
+    "models": [{ "id": "deepseek-v4.1-flash", "label": "DeepSeek-V4.1-Flash" }]
+  }
+}
+```
+
+- 环境变量 `QD_LLM_API_KEY` / `QD_LLM_BASE_URL` / `QD_LLM_MODEL` 优先级最高（简单直配）。
+- 插件 `auth.file` 声明本机登录文件读取方式（`raw` 或 `json` + `field` 路径），token 只在本地服务端读取、不进界面、不写日志。
+- `baseURL` 仅允许 https 或回环 http。
+- 本机 Trae 登录态：经 DSH 的 `dsh-connect-trae` 插件 + `qdagent-trae-bridge`（挂在 DSH Web 上的受令牌保护 OpenAI 兼容端点），
+  不直接读 Trae 登录文件、不伪造接口；Token/积分由 DSH Trae 插件管理。
+- 未配置模型时 `/api/chat` 明确报错，不静默回落离线规则路由（旧 `mode=offline_fallback` 已移除）。
+
+## 工具清单（58 个领域工具 + 24 个 COMSOL MCP 工具）
+
+| 类别 | 工具 |
+|---|---|
+| 配体 | `analyze_ligand` `recommend_ligands` `ligand_card` `list_ligands` |
+| 材料 | `material_info`（CdSe / CsPbBr3 / InP 领域参考卡） |
+| 文献/专利 | `search_literature` `search_patents` `literature_extract` `literature_list` `literature_approve` |
+| 知识库/RAG | `kb_search` `kb_add_note`（另 `/api/kb/stats` `/api/kb/add_pdf`） |
+| 光谱 | `spectra_fit` `spectra_batch` `fit_spectrum_csv` `brus_size` |
+| 配方/模型 | `predict_recipe` `recipes_search` `inverse_design` `evaluate_recipe_model` |
+| 实验记录 | `notebook_add_batch` `notebook_add_char` `notebook_query` `notebook_list` |
+| 建模 | `data_files` `data_describe` `data_upload_text` `model_train` `model_auto` `model_list` `model_predict` `model_suggest` `model_delete` |
+| 3D 结构 | `ligand_3d` `surface_geometry` `coordination_estimate` `ligand_cross_section` `ligand_packing_compare` `export_dft_ready` |
+| 发现（PerovAgent 式） | `/api/discovery/run`（`DiscoveryCampaign`） |
+| 绘图（Manual v2 §8） | `plot_data`（spectra_overlay / film_compare / screen24 / brus_curve）`plot_list` |
+| 样品谱系（§5） | `catalog_import_qdlab` `catalog_overview`（四个数字）`catalog_films` `catalog_samples` `catalog_add_sample` |
+| 本地文献库（§4/§27） | `litlib_scan` `litlib_import` `litlib_import_ris` `litlib_coverage` `litlib_search` |
+| 读图数字化（§7） | `digitize_trace`（白底蓝单曲线、需标定；拒识多峰/截断；输出 XY+叠图） |
+| 色域（§10） | `gamut_calculate` `gamut_selfcheck`（CIE1931 xy/u'v'，BT.2020 面积比/覆盖率，三道自检） |
+| 机理证据图（§9） | `mechanism_diagram`（观察+假设+证据号+可替代解释+对照实验 → 可编辑 SVG） |
+| xTB（外部计算） | `xtb_doctor` `xtb_run`（必须 approve=true；总能量、日志；不算结合能） |
+| COMSOL（MCP） | `comsol_model_create` `comsol_geom_add_primitive` `comsol_mesh_build` `comsol_study_solve` `comsol_field_evaluate` … 共 24 个 |
+
+### 科研绘图（Manual v2 §8 / §31）
+
+`plot_data` 生成确定性、可复算的图：PNG（300 dpi）+ SVG（文字可编辑，`svg.fonttype=none`）+ CSV 源数据 + 图注 + `meta.json`，
+统一存 `data/plots/<kind>-<时间>/`，可通过 `/api/plots` 列出、`/api/plots/file?path=` 查看/下载（仅限 `data/plots` 下）。
+
+| kind | 内容 |
+|---|---|
+| `spectra_overlay` | 多条 PL 谱叠加，各按峰值归一化，标峰位 / FWHM（线性插值半高交点） |
+| `film_compare` | 膜 PLQY 保持率（100×膜/溶液）+ MD/TD 带符号残余变化 |
+| `screen24` | 8 组×3 重复筛选：横轴 D 越小越好、纵轴保持率越高越好；红叉=光学门槛未过，绿=帕累托前沿，蓝=受支配 |
+| `brus_curve` | Brus 有效质量近似 峰位—粒径曲线，可标当前点 |
+
+**红线**：图中数值只来自数据或工具返回值，不为好看修改原始值；归一化曲线不给绝对 PLQY；缺数据留空标注。
+
+### 样品谱系库（Manual v2 §4 / §5 / §35）
+
+`catalog.py` 建 SQLite（`data/catalog.sqlite3`）：papers / samples / films / observations / runs。
+`catalog_import_qdlab` 导入教学示例（`examples/qd_lab/`，24 片 design24 + 样品谱系）。
+`catalog_overview` 输出手册「四个数字」：独立论文数 / 独立批次数 / 同批成膜前后配对数 / 同时含光学+尺寸变化的薄膜数（附缺失原因）。
+
+判定口径：
+- 光学门槛逐片判定（520–535 nm、FWHM ≤28 nm、薄膜绝对 PLQY ≥92%），任一重复不过整组 fail；
+- 保持率 = 100×q1/q0；最差方向 D = max(|MD|, |TD|)，带符号（负=收缩），不取方向平均；
+- 溶液达标 ≠ 成膜达标。
+
+### 本地文献库（Manual v2 §4 / §27）
+
+`litlib.py`：扫描指定目录的 PDF（默认 `../CdSe_QD_KG_Project/09_入门与综述文献/`；当前本机 13 篇），
+抽 DOI/标题/年份/哈希/是否疑似扫描版，写入 catalog.papers；支持 RIS 导入（Zotero 导出）与 DOI 去重（跨次导入）；
+`into_kb=true` 时把 PDF 按页切片入知识库，可被 `kb_search` 检索。
+只扫指定目录，不扫 LYSO 等无关文献；PDF 不复制进仓库；未做 OCR。
+
+OA 批量下载成品（`../CdSe文献2016-2026/`，921 篇 PDF + `download_log.csv`）用 `litlib_import_oa`：
+按日志直接建题录（DOI/年份/路径/sha256），`merged_2016_2026.csv` 补标题与期刊，不解析正文。
+当前本机题录 **925 条**（921 有 DOI + 4 篇缺 DOI）；样品页「OA 库」按钮触发。
+
+### 防泄漏（Manual v2 §13 / §17）
+
+`model_train` 增加 `group_by` 参数（论文 / 批次 / 材料家族列）：按组切分 CV 与 holdout，同组样本不会同时出现在训练与测试集。
+实测同一数据：不分组 CV R²=0.995 → 分组后 R²=0.654，说明原随机切分确有泄漏。
+
+### 扩展分析（右栏「分析」页）
+
+- **读图**（§7）：`digitize_trace` 从白底蓝色单曲线图读 XY，峰顶窄平台取中心并报 `plateau_nm`，多峰/截断/缺标定直接拒识；数据标 `kind=digitized`，不把读图点当实测，也不从归一化曲线推 PLQY。教学包 `D:\CdSe\_lab_v2\QD_Lab\trace_demo.png` + `calibration.json` 实测峰位 530 nm、平台 1.5 nm。
+- **色域**（§10）：`gamut_calculate` 用 CIE 1931 2° 标准观察者算 xy/u'v'、BT.2020 面积比与覆盖率（覆盖率封顶 100%）；缺背光/滤色片时返回 `needs_input`，只评价材料光谱。`gamut_selfcheck` 跑手册三道自检（同三角形、内接半面积、同面积平移），均通过。
+- **机理图**（§9）：`mechanism_diagram` 只把经核实观察画成实线框，假设用虚线并附证据号、可替代解释、能推翻它的对照实验，输出可编辑 SVG + 关系表 CSV。
+- **xTB**：`xtb_doctor` 检测本机 xTB 6.8.0；`xtb_run` 单点/优化，**必须 `approve=true` 人工批准**，保存 xyz/日志/退出码，返回总能量；不对几何拼装簇计算结合能（无物理意义）。
+
+### COMSOL 自由膨胀回归（§32）
+
+`python scripts/comsol-verify-free-expansion.py` 验证解析基准：L₀=1000 mm、25→85 ℃、α=30 ppm/K → ΔL=1.8 mm；ΔT 减半 → 0.9 mm；α=50 ppm/K → 3.0 mm；只改 E 自由伸长不变。结果存 `data/comsol/`。`--live` 可加跑一次 COMSOL 求解链路（探针数值需模型树登记，不与解析值混为实测）。
+
+## COMSOL MCP（`mcp_bridge.py`）
+
+接入 [`comsol-mcp`](https://pypi.org/project/comsol-mcp/)（PyPI，与 COMSOL 6.4 实测对照），把 COMSOL 的 24 个建模/求解工具挂到 CdSe agent 上，工具名加 `comsol_` 前缀。
+
+```bash
+pip install comsol-mcp            # 已装；mock 后端无需 COMSOL 授权
+pip install "comsol-mcp[comsol]"  # live 后端需要（mph + jpype1），已装
+```
+
+本机已装 **COMSOL Multiphysics 6.3**（`D:\Program Files\COMSOL63\Multiphysics`），桥接层会自动探测并走 live：
+
+```powershell
+comsol-mcp doctor --backend live --check-live   # live_connected: true，6.3，48 个授权模块
+```
+
+`CDSE_COMSOL_BACKEND` 控制后端：留空则自动（找到 COMSOL 用 `live`，找不到退回 `mock`）；也可显式设 `mock` / `live` / `off`。comsol-mcp 未安装或起不来时静默跳过，不影响原有 36 个工具。
+
+comsol-mcp 自带的探测只认 `Program Files\COMSOL\COMSOL6x` 布局，而本机是 `Program Files\COMSOL63`（少一层）。`mcp_bridge._find_comsol_bin()` 额外扫常见布局，并通过 `--local-comsol-bin` 传给 MCP 子进程；装在别处时用 `COMSOL_MCP_LOCAL_COMSOL_BIN` 显式指定。
+
+状态可在 `GET /api/status` 的 `comsol` 字段查看：`{backend, connected, n_tools, n_tools_registered, error}`。
+
+### live 验证脚本
+
+```powershell
+$env:PYTHONPATH="backend"; $env:PYTHONIOENCODING="utf-8"
+python scripts/comsol-verify-thermal.py
+```
+
+建 2D 矩形（100 nm × 1 μm）、HeatTransfer、CdSe 材料（k=6 W/(m·K)）、左右定温 300/350 K，求解后逐点对比解析解 `T(x)=300+50x/L`。
+实测：7 个探测点偏差全部 **0.0000 K**（粗网格节点间距 12.5 nm，数值解与线性解析解精确一致）。
+
+注意 `field_evaluate` 的 `points` 会吸附到最近网格节点，比较时必须用返回的 `nearest_coords` 处的解析值，否则会得到虚假误差（如 1.25 K）。
+
+**红线**：mock 后端返回的数值是占位符（如 `mean: 350.0`）。桥接层强制把 `source_type` 标为 `comsol_mock`、附 `is_mock: true` 与警告，agent 的 system prompt 也明确禁止把 mock 数值当物理结论引用。真实仿真结果标为 `comsol_simulation`。
+
+会话是**持久 stdio 连接**（后台线程 + 事件循环），因为 COMSOL 建模是有状态的多步流程（建几何 → 网格 → 求解 → 取场），每次调用重启进程会丢状态。
+
+## 3D 结构（`structure3d.py`）
+
+右栏「结构」页签：输入配体名或 SMILES → 描述符 + 球棍模型 + 表面包覆 + 配位几何。
+
+| 能算 | 工具/方法 | 说明 |
+|---|---|---|
+| 有机配体 3D 构象 | RDKit ETKDGv3 + **MMFF94** 优化 | 真实力场优化，给出原子坐标、键表与力场能量 |
+| 表面包覆几何（**含核壳**） | 黄金角螺旋摆放 + 倾角 | 配体保持优化构象，头基落在壳外表面；`radius` 核半径、`shell_thickness` 壳厚、`shell_material` 如 ZnS/CdS |
+| 配体间位阻 | 最近原子间距 | < 2.0 Å 判为重叠并在 UI 标红 |
+| vdW 截面投影 | 头基/分子轴方向重原子 vdW 球栅格化 | OA ≈ 42 Å²（旧版 π(reach·0.55)² 得 213，高约 5 倍）；用于几何覆盖率 |
+| 配位几何估算 | 接触距离表 + vdW 截面 | 给出 5 nm 量子点上的最大几何容纳数 |
+| **多配体钝化对比** | vdW 截面 / 间距 / 覆盖率 / 基质分 | 按几何覆盖率排序；**不含结合能、不给钝化总分** |
+| **DFT 结构导出** | RDKit 构象 / 配体 + 几何拼装金属簇 | 输出 xyz 文本，附检测到的引擎（xtb/ORCA/PySCF/ASE） |
+
+### 新增工具（3 个；工具总数 58 领域 + 24 COMSOL = 82）
+
+| 工具 | 用途 |
+|---|---|
+| `ligand_cross_section` | 单个配体的 vdW 截面面积、长短径、头基 |
+| `ligand_packing_compare` | 多配体对比表（几何 + 启发式基质分） |
+| `export_dft_ready` | 导出 xyz 供 DFT/xTB 使用 |
+
+对应 HTTP：`/api/struct/cross_section`、`/api/struct/compare`、`/api/struct/dft_export`；`/api/struct/surface` 新增 `radius` / `shell` / `shell_material` 参数。
+
+**能力边界（重要）**：RDKit 的 MMFF94/UFF 与 ASE 的 UFF **都没有 Cd 参数**，所以：
+
+- 不计算 Cd–配体结合能、吸附能，也不声称是 DFT 结果
+- 表面结构是 `geometry_construction`（几何摆放），不是能量极小构型
+- 定量结论需外部 DFT / 半经验方法（xTB、PySCF、VASP）——本 harness 不内置这些
+- 壳层只是几何球面，**不含晶格、界面应力、能带对齐**
+- 「覆盖率」是几何投影，**不等于真实钝化度或配位覆盖**
+- 对比表**不输出钝化效果/总分**，排序是排查顺序；钝化效果只能由实验或 DFT 得到
+
+默认核心半径 25 Å（5 nm 直径量子点）；可在 UI 调配体数（2–16）、倾角（0–90°）、核半径（10–50 Å）、壳厚（0–12 Å）观察位阻与覆盖率变化。
+
+需求文档见 `docs/requirements-structure-visualization.md`。
+
+## 应用图标
+
+`node scripts/make-icon.mjs` 生成 `build/icon{,-16…-256}.png` 与 `build/icon.ico`（零依赖：纯 JS 光栅化 + 自写 PNG/ICO 编码）。
+
+图形为**黑底白六边形轮廓**（与应用内六边形 logo 同款，用户指定；旧款发光核+轨道已弃用）。小尺寸略加粗描边，保证 16 px 任务栏图标可辨认。改设计后重跑该脚本即可，`vite build` 会经 `publicDir: build` 复制到 `dist`。
+桌面快捷方式（项目太多时删了重建）：`powershell -ExecutionPolicy Bypass -File scripts/create-desktop-shortcut.ps1`（纯 ASCII 脚本，目标为 `node_modules/electron/dist/electron.exe`）。
+
+## 对话界面（Cilo 动画组件 + 输入交互）
+
+「思考中」状态用了 [Cilo](https://cilo.sh) 的三个纯 React 组件（MIT，源码在 `frontend/src/components/cilo/`）：
+
+- `ThinkingOrb` —— 正在处理时在气泡旁显示点阵 orb（`state="working"`）
+- `Beam` —— 沿消息气泡边框跑一圈的流光（`edge="border"`）
+- `WorkingArc` —— 备用旋转弧（引入未用）
+
+**没有走 `npx shadcn add`**：Cilo 要求 shadcn + Base UI（`components.json` 的 style 以 `base-` 开头），本项目是 Radix + 自写 UI 组件、没有 `components.json`。这三个组件只依赖 React + `cn`，所以按源码引入；其余 Cilo 组件依赖 `@base-ui/react`，未引入。
+
+两处改动见 `components/cilo/README.md`：Tailwind 4.3.5 不生成 `animation-duration-*` / `paused` / `running` / `direction-reverse`，改成任意值写法（`[animation-duration:3.2s]` 等）；`--beam-*` 变量写在 `index.css`。
+
+交互侧改动：
+
+- 提交后**立刻回显用户气泡** + 进行中状态（原来请求期间界面完全无反应）；原 `pending` 状态没有用户可见的呈现
+- 输入框用 `field-sizing: content` 自动增高（原 `rows={2}` 固定 2 行）
+- 回车提交补 `keyCode === 229` 检查（Safari 的 IME 组字兼容）
+- 提问/回答后自动滚到底（原 `scrollRef` 声明了但从未使用）
+
+### 右栏自适应宽窄、图放大与对话内产物（2026-12-17 接续会话补齐）
+
+- 右栏 `320–980px` 可拖拽调宽（中栏与右栏之间 7px 分隔条，鼠标拖/方向键/双击或 Home 复位），宽度持久化到 `localStorage("cdse:rightW")`；顶栏按钮可收起右栏（窄轨一键展开）。
+- **自动加宽**：切到图表/结构/分析等宽内容页签、新图或建模结果到达对话时，右栏自动加宽到该页建议宽度（640/600/560…）；手动调过宽度后不再自动覆盖。
+- **图可放大**：所有图（对话内、图表页、读图叠图、机理图）点击打开灯箱，支持缩放档位（1×–4×）、双击切换 1×↔2.5×、放大后滚动平移、键盘 `+/-/0`、下载 PNG/SVG/CSV。
+- **对话内直接显示图与建模**：LLM 调用 `plot_data` / 读图 / 机理图工具后，图卡直接出现在该轮对话下；建模（训练/自动对比/预测/下一批建议）的结果卡也同步出现在对话与右栏「结果」页复用同一渲染。任务流水线的绘图成品新增 `image` 段，同样在对话内渲染图，不再只给文件名。
+
+## 自动化
+
+### 任务式自动化（`tasks.py`）
+
+自然语言说目标 → 系统自动进流程 → 缺信息就问 → 出**实验单**。这是确定性流水线，**不消耗模型积分**（只有识别不到任务时才回落 LLM 自由问答）。
+
+| 说一句 | 任务 | 产出 |
+|---|---|---|
+| 「做到 530 nm」 | 目标峰位反推配方 | 参数空间采样反推的配方表（含新颖度）+ 首选方案 + 配体方案 + 风险 + 验证方案 |
+| 「筛选 COC 用的配体」 | 配体筛选 | 排序表（含头基/链长）+ 前 3 名理由 + 配位几何 + 验证顺序 |
+| 「拟合这个光谱 x.csv」 | 光谱 → 尺寸 → 配方 | 峰位/FWHM/RMSE + Brus 估径 + 相似实测配方 |
+| 「建模预测下一批实验」 | 建模 + 主动学习 | CV/holdout 指标 + 特征重要性 + 下一批建议点（EI） |
+
+设计要点：
+
+- **一次只问一个问题，且必须给默认值**。回「默认/跳过/不限」即接受。
+- **不重复问已知信息**：槽位状态按 `session_id` 存在服务端，跨轮保留。
+- **带默认值的槽位不打扰用户**（如基质默认 COC 直接落值）。
+- **数值只来自工具返回值**，LLM 不参与取数；任务完成后清空状态，同一句「跳过」不会再触发一次模型调用。
+- 每个成品都强制带**风险与限制**段；反推结果区分「新点（外推）」与「近点（已验证区域）」。
+
+### 其它自动化
+
+- 左栏「自动化」区三个本地按钮：**配体发现**、**逆向设计 530nm**、**批量光谱**（不消耗模型，结果进入对话流）；「定时开」每 30 分钟自动顺序运行一次（浏览器/桌面端开启期间）。
+- 拖入 PDF：自动 上传 → 规则抽取 → 保存待审核 → 切片进知识库。
+- 拖入 CSV/TXT/XLSX：自动上传，右栏「光谱」页一键拟合。
+- LLM 侧是全自动工具循环（最多 10 步）：模型自行选工具、执行、汇总，无需人工逐步确认（除合成建议提醒）。
+
+## 核心流程示例
+
+- 「分析油酸对COC的相容性」→ `analyze_ligand` → 97.0 (A，启发式) + DOI 证据
+- 「推荐 OA,OLA,TOPO,DDT,己酸用于COC」→ `recommend_ligands`
+- 「预测 CdSe 配方 5 5 10 240 60 的峰位」→ `predict_recipe` → Peak 490.97 ± 5.42 nm / FWHM 25.26 ± 1.28 nm
+- 「我要绿光530nm，逆向设计配方」→ `inverse_design`（真实参数空间候选，偏差 ≤0.2 nm）
+- 「介绍一下钙钛矿CsPbBr3是什么材料」→ `material_info`
+- 「配体发现」→ 探索/利用提议 → RDKit 录用闸 → 启发式目标 → SMARTS 原则 + p 值 + 混杂审计 → JSONL 日志
+
+## 与 PerovAgent 的对应关系（method 借鉴，MIT）
+
+| PerovAgent | 本 harness |
+|---|---|
+| Decider / Proposer / Summarizer + Blackboard | `DiscoveryCampaign` 动作循环 + `blackboard` 状态 + `_summarize_offline` playbook |
+| 配体 SMILES → 录用闸 → MLIP 结合能 | SMILES → RDKit/元素/MW 录用闸 → **启发式 COC 相容性代理分数**（不是结合能，无 GPU） |
+| 设计原则 SMARTS 谓词 + 前瞻配对 + 混杂审计 | `_derive_principle`：with/without Welch t、p 值、重原子数混杂审计 |
+| 全量 JSONL 日志（candidates/principles/...) | `data/discovery_runs/<id>.jsonl` + `<id>_principles.jsonl` |
+
+## 红线
+
+1. 启发式分数、模型预测、文献片段、专利样本 32 件定向样本等来源不得混淆；每条结论带 `source_type` 或免责声明。
+2. 配方模型只在 CdSe_ML 公开工况（热注入/油酸/TOP-Se，210–300 °C，10–600 s）内有效；不预测 PLQY、不预测换配体效果。
+3. 文献抽取默认 `pending_review`，须人工核对原文页码后才 `approved`。
+4. 不做 DFT/MLIP 结合能，不宣称理论计算；find 活动目标只是启发式代理。
+5. 合成/配体交换建议须经导师与实验室安全确认。
+
+## 目录
+
+```
+frontend/src/App.tsx    界面（三栏：会话/对话/材料面板）
+frontend/src/components/  PlotsPanel（图表）CatalogPanel（样品）+ KbPanel 等
+electron/main.cjs       桌面主进程（复用已起的 8777 后端，否则自动拉起）
+backend/cdse_harness/   服务与工具层
+  plots.py              科研绘图（四类图，PNG/SVG/CSV/图注）
+  catalog.py            样品谱系库（SQLite，四表）
+  litlib.py             本地文献库（PDF 清点/RIS 导入）
+.harness/skills/        SKILL.md 流程层（光谱/配体/配方/文献/发现）
+.harness/plugins/       plugin.json 模型服务商插件
+examples/qd_lab/        教学示例数据（Manual v2 配套，合成）
+data/                   词表/证据子集/专利样本/CdSe_ML 参考数据
+tests/                  pytest 128 passed, 1 skipped
+docs/review-2026-12-17.md  接续审查：需求合理性、架构与前端缺陷清单（含已修复/待办）
+```

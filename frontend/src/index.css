@@ -1,0 +1,134 @@
+@import "tailwindcss";
+
+/* 相对本文件（frontend/src/index.css）解析：当前目录即源码根 */
+@source "./**/*.{ts,tsx}";
+
+/* ---- Quiet Lab theme: pure white surfaces, graphite ink, one indigo accent.
+   Hairline borders, soft radii, no glows. ---- */
+@theme {
+  --color-canvas: #ffffff;
+  --color-paper: #ffffff;
+  --color-rail: #fafafa;
+  --color-ink: #18181b;
+  --color-ink-2: #52525b;
+  --color-ink-3: #a1a1aa;
+  --color-line: #ededf0;
+  --color-line-strong: #e4e4e7;
+  --color-teal: #4f46e5;        /* accent (kept legacy var name) */
+  --color-teal-soft: #eef2ff;
+  --color-teal-line: #c7d2fe;
+  --color-amber: #b45309;
+  --color-amber-soft: #fffbeb;
+  --color-danger: #dc2626;
+  --color-danger-soft: #fef2f2;
+  --color-navy: #18181b;
+  --color-green: #16a34a;
+  --font-ui: "Inter", "Segoe UI", "Microsoft YaHei UI", "Noto Sans SC", system-ui, sans-serif;
+  --font-code: "Cascadia Mono", "JetBrains Mono", Consolas, "Courier New", monospace;
+  --radius-card: 14px;
+  --radius-ctl: 10px;
+}
+
+/* Cilo beam / thinking-orb 的配色变量（原配色由注册表 cssVars 提供）。
+   本项目只有一个靛蓝强调色，这里把 halo 调成同色系的低饱和版本，
+   其余三套保留作为 orb 的可选 paint。 */
+:root {
+  --beam-halo-1: oklch(0.62 0.19 260);
+  --beam-halo-2: oklch(0.66 0.16 285);
+  --beam-halo-3: oklch(0.72 0.12 310);
+  --beam-aurora-1: oklch(0.54 0.247 293);
+  --beam-aurora-2: oklch(0.609 0.111 221.7);
+  --beam-aurora-3: oklch(0.592 0.218 0.6);
+  --beam-ember-1: oklch(0.769 0.165 70.1);
+  --beam-ember-2: oklch(0.586 0.222 17.6);
+  --beam-ember-3: oklch(0.558 0.252 302.3);
+  --beam-mint-1: oklch(0.609 0.111 221.7);
+  --beam-mint-2: oklch(0.596 0.127 163.2);
+  --beam-mint-3: oklch(0.648 0.175 131.7);
+}
+
+html, body, #root { height: 100%; }
+body {
+  margin: 0;
+  background: var(--color-canvas);
+  color: var(--color-ink);
+  font-family: var(--font-ui);
+  font-size: 14px;
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+::selection { background: #e0e7ff; color: #1e1b4b; }
+
+/* compact, quiet scrollbars */
+* { scrollbar-width: thin; scrollbar-color: transparent transparent; }
+*:hover { scrollbar-color: #d4d4d8 transparent; }
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-thumb { background: transparent; border-radius: 8px; border: 2px solid transparent; background-clip: content-box; }
+*:hover::-webkit-scrollbar-thumb { background-color: #d4d4d8; background-clip: content-box; }
+::-webkit-scrollbar-track { background: transparent; }
+
+.hairline { border: 1px solid var(--color-line); }
+.mono { font-family: var(--font-code); }
+.sr-only {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
+}
+
+/* shared control: native select stripped down to a quiet chip */
+.ctl {
+  appearance: none;
+  background-color: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--radius-ctl);
+  padding: 6px 26px 6px 10px;
+  font: inherit;
+  font-size: 12.5px;
+  color: var(--color-ink-2);
+  cursor: pointer;
+  outline: none;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='10' height='10' viewBox='0 0 24 24' fill='none' stroke='%23a1a1aa' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'><polyline points='6 9 12 15 18 9'/></svg>");
+  background-repeat: no-repeat;
+  background-position: right 8px center;
+  transition: background-color 150ms ease-out, border-color 150ms ease-out, color 150ms ease-out;
+}
+.ctl:hover { background-color: #f4f4f5; color: var(--color-ink); }
+.ctl:focus-visible { border-color: var(--color-teal); background-color: #fff; box-shadow: 0 0 0 3px var(--color-teal-soft); }
+.ctl option { color: #18181b; background: #fff; }
+
+/* text/number input: no dropdown affordance */
+.ctl-input {
+  appearance: none;
+  background: #fff;
+  border: 1px solid var(--color-line-strong);
+  border-radius: var(--radius-ctl);
+  padding: 6px 10px;
+  font: inherit;
+  font-size: 12.5px;
+  color: var(--color-ink);
+  outline: none;
+  transition: border-color 150ms ease-out, box-shadow 150ms ease-out;
+}
+.ctl-input::placeholder { color: var(--color-ink-3); }
+.ctl-input:focus-visible { border-color: var(--color-teal); box-shadow: 0 0 0 3px var(--color-teal-soft); }
+
+/* quiet text button */
+.btn-ghost {
+  border-radius: 8px;
+  color: var(--color-ink-2);
+  transition: background-color 150ms ease-out, color 150ms ease-out;
+}
+.btn-ghost:hover { background-color: #f4f4f5; color: var(--color-ink); }
+
+/* thin focus ring for keyboard users only */
+:where(button, a, input, textarea, select):focus-visible {
+  outline: 2px solid var(--color-teal);
+  outline-offset: 1px;
+}
+
+/* ---- frameless window: drag regions ---- */
+.titlebar { -webkit-app-region: drag; app-region: drag; user-select: none; }
+.titlebar .no-drag,
+.titlebar select,
+.titlebar button,
+.titlebar input { -webkit-app-region: no-drag; app-region: no-drag; }

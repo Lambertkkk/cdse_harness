@@ -1,0 +1,2 @@
+sample_id,ligand_canonical,chain_carbons,hydrophobicity_index_est,headgroup_strength,temp_C,time_min,conc_mM,coc_grade,process,peak_nm,fwhm_nm,plqy_pct,plqy_retention_pct,haze_pct
+RY-DEMO-0001,,,,,,,,,,,,,,

@@ -1,0 +1,33 @@
+﻿publication_number,title,snippet,assignee,inventor,priority_date,filing_date,grant_date,publication_date,language,family_id,pdf,query_id,origin
+CN120230552A,量子点以及包括量子点的光电器件,量子点具有核壳结构，在核朝向最外层壳层的方向上，核以及含镉壳层中镉元素摩尔百分比逐渐升高；用于光电器件提高光电性能稳定性,TCL科技集团股份有限公司,周娟,2023-12-29,2023-12-29,,2025-07-01,zh,,,S1_core_shell,TCL科技集团股份有限公司
+CN117511533A,量子点及其制备方法、发光器件,第一量子点核平均粒径为其组成材料激子波尔半径的1.2~3倍，加Cd前驱体掺Cd后再包壳，弱化量子限域、提升稳定性,TCL科技集团股份有限公司,,2022-07-01,2022-07-01,,2024-02-06,zh,,,S1_core_shell,websearch_verified
+CN119432380A,Core-shell quantum dot and preparation method thereof and display device,核壳量子点及其制备方法、显示装置，涉及硒前驱体与核壳温控,,,2024-03-21,2024-03-21,,2024-12-27,en,,,S1_core_shell,websearch_verified
+CN116925740A,一种量子点及其制备方法和光电器件,量子点包括核结构与壳结构，核材料选自CdSe、ZnCdSe中至少一种，壳结构掺杂钼离子,TCL科技集团股份有限公司,,2022-04-01,2022-04-01,,2023-10-24,zh,,,S1_core_shell,websearch_verified
+CN122318483A,薄膜及其制备方法、光电器件,薄膜含第一核壳量子点，靠近第一表面壳层更薄利于电子注入，靠近第二表面壳层更厚避免电子泄露至空穴侧,深圳市TCL高新技术开发有限公司,扶胜娟,2024-12-27,2024-12-27,,2026-06-30,zh,,,S2_film,TCL高新技术
+CN120659476A,一种基于配体工程的量子点的发光二极管及其制备方法,液相配体交换，用卤代苯甲酰胺配体取代长链配体，提高器件发光效率、亮度与稳定性,,,2025-05-30,2025-05-30,,2025-10-01,zh,,,S3_ligand,websearch_verified
+CN118795731B,一种用于高分辨像元制造的量子点光刻胶,交联配体原位取代油酸配体，形成量子点-配体-聚合物三维交联网络；巯基与酯基钝化表面缺陷，薄膜PLQY提升200%~520%，像元缩至2μm,南京理工大学,曾海波;相恒阳;张坤;单青松;张爱迪,2024-09-11,2024-09-11,2024-12-03,2024-10-18,zh,,,S6_patterning,websearch_verified
+CN120025812B,一种量子点的配体选择及交换方法,巯基配体置换油溶性量子点原配体，实现高量子产率量子点在PGMEA中稳定分散,西湖大学光电研究院,冀波涛;黄倩倩;孙笑,2025-04-18,2025-04-18,2025-08-22,2025-05-23,zh,,,S3_ligand,websearch_verified
+CN119775993A,量子点及含其的组合物和显示面板,第一配体与第二配体协同，抑制蓝光/紫外激发下配体价态变化与脱落；20000nit蓝光2000h维持初始效率80%以上,纳晶科技股份有限公司,,2025-03-10,2025-03-10,,2025-04-11,zh,,,S4_stability,websearch_verified
+CN120230541A,一种量子点稳定性的提升方法,CdSe/CdZnS双壳量子点表面加工钝化层，磁控溅射沉积SiO2薄膜阻挡水汽氧分子，提高发光稳定性,中翰盛泰生物技术股份有限公司,,2024-12-01,2024-12-01,,2025-07-01,zh,,,S4_stability,websearch_verified
+CN119752443A,一种水系基高效稳定CsPbI3量子点光学薄膜及其低温制备方法,CsI/PbI2加入PVA水溶液制前驱体，超声刮涂加热成膜，具较好PL效率、热稳定性与抗蓝光稳定性,宁波工程学院,郑金桔;张昊;付慧;杨为佑,2024-11-26,2024-11-26,,2025-04-04,zh,,,S4_stability,websearch_verified
+CN119836090A,显示面板,量子点层色转换单元颜色相同，仅需一次图案化、一种墨水，再用彩膜层筛选，简化工序,武汉华星光电技术有限公司,,2024-12-31,2024-12-31,,2025-04-15,zh,,,S6_patterning,websearch_verified
+CN119050243A,一种基于光刻技术的全彩多功能Micro-LED显示装置及方法、光源器件,量子点光刻胶作光转换层，在蓝光Micro-LED阵列上形成红/绿/近红外量子点像素阵列,程鑫;王瑞,,2024-09-02,2024-09-02,,2024-11-15,zh,,,S6_patterning,websearch_verified
+CN121127003A,Full-color display device based on quantum dots and manufacturing method thereof,光交联直接图案化量子点薄膜，解决传统图案化工艺复杂与PL效率下降问题,INST OF NEW DISPLAY TECH HENAN ACAD OF SCI,,2025-09-15,2025-09-15,,2025-12-12,en,,,S6_patterning,websearch_verified
+CN119017808A,一种显示用高稳定性量子点反射膜及其制备方法,A/B/A三层结构；B层含荧光量子点复合微球——叔十二烷基硫醇钝化表面缺陷，再包覆环烯烃类聚合物作次级壳层，兼具超疏水与抗氧化,宁波长阳科技股份有限公司,,2024-10-01,2024-10-01,,2024-11-26,zh,,,S5_coc_interface,websearch_verified
+CN112631015A,复合偏光片、制备复合偏光片的方法和显示装置,量子点层双面设水氧阻隔层；保护层材料选自TAC与环烯烃聚合物(COP),,,2019-10-01,2019-10-01,,2020-04-10,zh,,,S5_coc_interface,websearch_verified
+CN107293627A,一种阻隔膜及其制备方法,柔性透明基材含环烯烃聚合物/环烯烃共聚物，上沉积SiO2/Si3N4/SiON/Al2O3无机阻隔层，解决高温高湿下阻隔性下降,,,2017-04-01,2017-04-01,,2017-10-24,zh,,,S5_coc_interface,websearch_verified
+CN119535840A,背光模组及显示装置,量子膜含绿光与红光波段量子点，质量比1:(0-0.5)，配合扩散板提升LED发光效率与超高模组亮度,,,2024-12-31,2024-12-31,,2025-02-28,zh,,,S7_backlight,websearch_verified
+CN224203542U,一种基于蓝光COB与多分区量子材料的超薄液晶显示设备,量子扩散板具低/高浓度量子区，适配多混光距离蓝光COB光源，提升亮度均匀性与色域,四川长虹电器股份有限公司,何伟;王信;周慧;陈柳,2025-06-03,2025-06-03,,2026-05-05,zh,,,S7_backlight,websearch_verified
+CN120652585A,一种PS量子点复合微结构扩散板,三层共挤：PS扩散层/量子点层/瑞利散射层，TiO2颗粒增强蓝光向中层量子点散射，提升激发效率与色域,常州丰盛光电科技股份有限公司,康俊烨;葛伟新;吴昊;李卓超,2025-07-15,2025-07-15,,2025-09-16,zh,,,S7_backlight,websearch_verified
+CN222825782U,一种显示模组及显示装置,第一扩散板与第一量子点膜间隔设置，混光减少显示画面边缘发蓝,京东方科技集团股份有限公司;北京京东方显示技术有限公司,,2024-08-01,2024-08-01,2025-05-07,2025-05-07,zh,,,S7_backlight,websearch_verified
+CN120568976A,一种白光量子点发光器件及其制备方法,ZnSeTe蓝光+InP绿光+InP红光量子点层，有机分隔层抑制共振能量转移，避免镉污染,深圳职业技术大学,殷震;高佩丽;李婵,2025-05-30,2025-05-30,,2025-08-29,zh,,,S8_cdfree,websearch_verified
+CN118027974B,Preparation method of multi-interface coupled indium phosphide quantum dots and electroluminescent diode,一步连续合成多界面耦合InP/ZnSe/ZnS量子点，简化工艺降成本,UNIV OF SCI & TECH BEIJING,,2024-02-03,2024-02-03,2025-12-30,2025-12-30,en,,,S8_cdfree,websearch_verified
+US12104107B2,Quantum dots a composition or composite including the same and an electronic device including the same,InP核+ZnSe第一壳+ZnS第二壳，无镉，S/Se摩尔比≤2.5:1,SAMSUNG DISPLAY CO. LTD.,,2023-08-03,2023-08-03,2024-10-01,2024-10-01,en,,,S8_cdfree,websearch_verified
+CN117778010A,量子点和包括该量子点的显示装置,核含InP，第一壳ZnTeSe，第二壳ZnSe，第三壳ZnS，Te/P摩尔比0.02-0.90，发射510-540nm，粒径5-7nm,三星显示有限公司,金泳植;金成在;朴昇元;尹必娜;李栋熙;郑濬赫,2023-09-25,,,2024-03-29,zh,,,S1_core_shell,websearch_verified
+US12232347B2,Core shell quantum dot and electronic device including the same,"Cadmium-free core shell quantum dot with extinction coefficient per gram >=0.3, quantum dot polymer composite and electronic device",Samsung Display Co. Ltd.,,2024-01-05,,2025-02-18,2024-05-23,en,,,S8_cdfree,websearch_verified
+US20240101896A1,Quantum dot and display device comprising the quantum dot,"InP core, ZnTeSe first shell, ZnSe second shell, ZnS third shell; Te/P mole ratio controlled",Samsung Display Co. Ltd.,,2023-07-31,,,2024-03-28,en,,,S8_cdfree,websearch_verified
+US12503640B2,Quantum dot and ink composition optical member and electronic device including the same,"QD with core, shell, first ligand region, and outer layer of oligomer/polymer including metal and polar organic group; ink composition",Samsung Display Co. Ltd.,,2022-02-01,,2025-12-23,,en,,,S3_ligand,websearch_verified
+CN119662247A,量子点、制备量子点的方法、发光装置、电子设备和电子装备,四元核含第一I族、第一III族与第一VI族元素且不含Se；三元壳围绕四元核,三星显示有限公司,,2024-09-01,,,2025-03-24,zh,,,S1_core_shell,websearch_verified
+CN119836091A,显示面板,LED芯片阵列上覆盖量子点层，量子点层无需分区喷墨、仅一次统一喷墨，配合彩膜层出白光,武汉华星光电技术有限公司,,2024-12-01,,,2025-04-18,zh,,,S6_patterning,websearch_verified
+CN118215335B,显示面板及显示终端,蓝光有机发光单元+封装层+量子点层（红/绿/透明部），实现彩色显示并简化工艺,深圳市华星光电半导体显示技术有限公司,,2024-03-05,,2025-10-17,2024-06-21,zh,,,S6_patterning,websearch_verified
+CN115036406B,显示面板及其制作方法、移动终端,色转换层含量子点层与两侧保护层；第二转换部包围第一转换部且更厚，解决边缘量子点水氧侵蚀与漏蓝光,苏州华星光电技术有限公司,陈璐;刘琼;李君杰;曹丹,2022-06-24,,2025-04-29,2022-09-09,zh,,,S7_backlight,websearch_verified

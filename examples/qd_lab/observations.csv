@@ -1,0 +1,2 @@
+obs_id,sample,batch,metric,value,unit,method,temperature_C,excitation_nm,source,locator,kind,review,uncertainty
+obs01,A,b01,PLQY,81,%,simulated,25,450,DEMO,film.csv#A,synthetic,checked,
