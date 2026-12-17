@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Atom, BookOpen, Beaker, FlaskConical, FolderOpen, Gauge, Hexagon, Layers, Library,
-  MessageSquarePlus, Plug, Search, Settings2, Sparkles, Thermometer, Upload, X, ChevronDown,
+  MessageSquarePlus, Plug, Settings2, Sparkles, Thermometer, Upload, X, ChevronDown,
   CircleDot, Network, FileText, BarChart3, Loader2, ArrowUp, ArrowDown, PanelRight, PanelLeft, GripVertical, Paperclip,
 } from "lucide-react";
 import { api } from "./lib/api";
@@ -10,9 +10,9 @@ import { toast } from "sonner";
 import { Toaster } from "./components/ui/Toaster";
 import { Tip, TooltipProvider } from "./components/ui/Tooltip";
 import { Button } from "./components/ui/Button";
-import { Switch } from "./components/ui/Switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./components/ui/Select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "./components/ui/Tabs";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "./components/ui/DropdownMenu";
 import { PlotsPanel } from "./components/PlotsPanel";
 import { CatalogPanel } from "./components/CatalogPanel";
 import { AnalysisPanel } from "./components/AnalysisPanel";
@@ -29,14 +29,21 @@ import { ElementsPanel } from "./components/ElementsPanel";
 import { bytesToB64 } from "./lib/base64";
 import { PANEL_MIN_WIDTH, RIGHT_W_DEFAULT, RIGHT_W_MIN, clampRightWidth, rightWidthMax } from "./lib/layout";
 import type { PanelId, Session, ToolRun, Turn } from "./lib/types";
-import { Row } from "./components/shared";
 
-/** 右栏页签（原平铺顺序；仅横向滚动，不换行）。 */
-const PANEL_TABS: [PanelId, string][] = [
+/**
+ * 右栏页签分级（产品角度）：高频证据链平铺（结果/证据/图表/样品/知识库/元素/结构），
+ * 低频工作台收进「更多」（分析/模型/数据/光谱/文献/批次/插件）——14 个平铺必然横滚切字，
+ * 平铺 7 个在 404px 默认宽下刚好放得下；程序化切页（出图/建模到达）仍可直达次级页。
+ */
+const PANEL_TABS_PRIMARY: [PanelId, string][] = [
   ["results", "结果"], ["evidence", "证据"], ["plots", "图表"], ["catalog", "样品"],
-  ["analysis", "分析"], ["kb", "知识库"], ["models", "模型"], ["data", "数据"],
-  ["elements", "元素"], ["structure", "结构"], ["spectra", "光谱"], ["literature", "文献"], ["notebook", "批次"], ["plugins", "插件"],
+  ["kb", "知识库"], ["elements", "元素"], ["structure", "结构"],
 ];
+const PANEL_TABS_SECONDARY: [PanelId, string][] = [
+  ["analysis", "分析"], ["models", "模型"], ["data", "数据"],
+  ["spectra", "光谱"], ["literature", "文献"], ["notebook", "批次"], ["plugins", "插件"],
+];
+const SECONDARY_LABEL: Partial<Record<PanelId, string>> = Object.fromEntries(PANEL_TABS_SECONDARY);
 
 /* ---------------- app ---------------- */
 export function App() {
@@ -62,37 +69,8 @@ export function App() {
   const [busy, setBusy] = useState(false);
   // 提交后先回显用户气泡与进行中状态，否则长请求期间界面完全没反应
   const [pending, setPending] = useState<{ text: string } | null>(null);
-  const [autoMode, setAutoMode] = useState(true);
-  const [actions, setActions] = useState([
-    { id: "discover", label: "配体发现", q: "配体发现", track: true, busy: false, last: "" },
-    { id: "inverse530", label: "逆向设计 530nm", q: "我要绿光530nm，逆向设计配方", track: true, busy: false, last: "" },
-    { id: "spectra", label: "批量光谱", q: "", track: false, busy: false, last: "" },
-  ]);
-
-  // 自动任务：每 30 分钟按顺序在本地运行一次（仅触发一次排队，结果进入对话流）
-  useEffect(() => {
-    if (!autoMode) return;
-    const runOnce = async () => {
-      for (const a of actions) {
-        if (!a.track || a.id === "spectra") continue;
-        try {
-          const r = await api.local(a.q);
-          setActions((prev) => prev.map((x) => (x.id === a.id ? { ...x, last: (r.answer || "").slice(0, 40) } : x)));
-          const sidNow = activeIdRef.current;
-          if (sidNow) {
-            setSessions((prev) => prev.map((s) => (s.id === sidNow
-              ? { ...s, turns: [...s.turns, { id: crypto.randomUUID(), question: a.label, mode: "local",
-                  answer: r.answer || "", tools: (r.tool_results || []).map((t: any, i: number) => ({
-                    id: `a${i}`, name: t.tool, args: JSON.stringify(t.arguments || {}), ok: true, result: t.result })),
-                  at: Date.now() }] }
-              : s)));
-          }
-        } catch { /* ignore auto task errors */ }
-      }
-    };
-    const id = window.setInterval(runOnce, 30 * 60 * 1000);
-    return () => window.clearInterval(id);
-  }, [autoMode]); // eslint-disable-line react-hooks/exhaustive-deps
+  // 本地自动化定时任务已拆除：它每 30 分钟往当前会话塞轮次，正是重复会话的来源；
+  // 需要时直接在对话框里说一句即可走同一本地工具链。
   const [panel, setPanel] = useState<PanelId>("results");
   const [ligandPreset, setLigandPreset] = useState<string>("OA");
   // 右栏：可拖拽/键盘调宽并持久化；手动调过后不再自动覆盖（双击分隔条恢复自动）
@@ -108,17 +86,17 @@ export function App() {
     setRightCollapsed(false);
     ensureRightWidth(PANEL_MIN_WIDTH[p] ?? RIGHT_W_DEFAULT);
   };
+
+  // 切换页签后把激活标签滚入可视区（横滚条下次级页/末尾页签不被切半看不见）
+  useEffect(() => {
+    document.querySelector('button[data-state="active"]')?.scrollIntoView({ inline: "nearest", block: "nearest" });
+  }, [panel]);
   const [files, setFiles] = useState<any[]>([]);
-  const [skills, setSkills] = useState<any[]>([]);
   const [lastTurn, setLastTurn] = useState<Turn | null>(null);
   const [inverseTarget, setInverseTarget] = useState(530);
   const [kbStats, setKbStats] = useState<any>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
-  // 定时任务的 effect 只依赖 autoMode，用 ref 读最新会话，避免闭包捕获旧 activeId 把结果写进已切走的会话
-  const activeIdRef = useRef<string | null>(activeId);
-  useEffect(() => { activeIdRef.current = activeId; }, [activeId]);
-
   const [showDown, setShowDown] = useState(false);
   const [leftCollapsed, setLeftCollapsed] = useState<boolean>(() => localStorage.getItem("cdse:leftCollapsed") === "1");
   useEffect(() => { localStorage.setItem("cdse:leftCollapsed", leftCollapsed ? "1" : "0"); }, [leftCollapsed]);
@@ -167,7 +145,6 @@ export function App() {
       const first = (r.plugins || []).find((p: any) => p.provider?.resolved_key) || (r.plugins || []).find((p: any) => p.provider);
       if (first) setPlugin(first.name);
     }).catch((e) => showToast(`模型插件读取失败：${String(e?.message || e)}`, "error"));
-    api.skills().then((r) => setSkills(r.skills || [])).catch((e) => showToast(`技能列表读取失败：${String(e?.message || e)}`, "error"));
     api.files().then((r) => setFiles(r.files || [])).catch((e) => showToast(`文件列表读取失败：${String(e?.message || e)}`, "error"));
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -478,47 +455,6 @@ export function App() {
             ))}
           </div>
 
-          <div className="border-t border-[var(--color-line)] p-3">
-            <div className="mb-1.5 flex items-center justify-between px-1">
-              <span className="text-[10.5px] font-medium tracking-[0.06em] text-[var(--color-ink-3)]">本地自动化</span>
-              <Tip label={autoMode ? "每 30 分钟自动跑一次" : "已关闭定时任务"}>
-                <Switch checked={autoMode} onCheckedChange={setAutoMode} aria-label="本地自动化定时开关" />
-              </Tip>
-            </div>
-            <div className="space-y-0.5">
-              {actions.map((a) => (
-                <button key={a.id}
-                  onClick={async () => {
-                    if (a.busy) return;
-                    if (a.id === "spectra") { setPanel("spectra"); return; }
-                    setActions((prev) => prev.map((x) => (x.id === a.id ? { ...x, busy: true } : x)));
-                    try {
-                      const r = await api.local(a.q);
-                      setActions((prev) => prev.map((x) => (x.id === a.id ? { ...x, busy: false } : x)));
-                      let sid = activeId;
-                      if (!sid) { sid = crypto.randomUUID(); setSessions((p) => [{ id: sid!, title: a.label, turns: [], at: Date.now() }, ...p]); setActiveId(sid); }
-                      const turn = { id: crypto.randomUUID(), question: a.label, mode: "local", answer: r.answer || "", tools: (r.tool_results || []).map((t: any, i: number) => ({ id: `a${i}`, name: t.tool, args: JSON.stringify(t.arguments || {}), ok: true, result: t.result })), at: Date.now() };
-                      setSessions((prev) => prev.map((s) => s.id === sid ? { ...s, turns: [...s.turns, turn] } : s));
-                      setLastTurn(turn);
-                    } catch (e: any) { showToast(String(e?.message || e)); setActions((prev) => prev.map((x) => (x.id === a.id ? { ...x, busy: false } : x))); }
-                  }}
-                  className="flex w-full items-center justify-between rounded-[8px] px-2.5 py-1.5 text-[12px] text-[var(--color-ink-2)] transition-colors hover:bg-[#f4f4f5] hover:text-[var(--color-ink)] disabled:opacity-50" disabled={a.busy}>
-                  <span className="truncate">{a.label}</span>
-                  {a.busy ? <Loader2 size={11} className="animate-spin text-[var(--color-teal)]" /> : <ChevronDown size={11} className="-rotate-90 text-[var(--color-ink-3)]" />}
-                </button>
-              ))}
-            </div>
-          </div>
-          <div className="border-t border-[var(--color-line)] p-3">
-            <div className="mb-1.5 px-1 text-[10.5px] font-medium tracking-[0.06em] text-[var(--color-ink-3)]">数据</div>
-            <dl className="space-y-1 px-1 text-[11px]">
-              <Row k="知识库" v={kbStats?.n_docs != null ? `${kbStats.n_docs} 篇` : "—"} />
-              <Row k="文献语料" v={status?.evidence ? `${status.evidence.rows} 行` : "—"} />
-              <Row k="专利样本" v={status?.patents ? `${status.patents.n_sample} 件` : "—"} />
-              <Row k="实验批次" v={status?.notebook ? `${status.notebook.batches}` : "—"} />
-              <Row k="工具 / 技能" v={`${status?.tools?.length ?? "—"} / ${skills.length}`} />
-            </dl>
-          </div>
         </aside>
         )}
 
@@ -630,11 +566,29 @@ export function App() {
         <aside style={{ width: rightW }} className="flex shrink-0 flex-col bg-white">
           <Tabs value={panel} onValueChange={(v) => openPanel(v as PanelId)} className="flex min-h-0 flex-1 flex-col">
             <TabsList className="h-12 shrink-0 flex-nowrap items-end overflow-x-auto pt-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" aria-label="材料面板页签">
-              {PANEL_TABS.map(([id, label]) => (
+              {PANEL_TABS_PRIMARY.map(([id, label]) => (
                 <TabsTrigger key={id} value={id}>{label}</TabsTrigger>
               ))}
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <button aria-label="更多面板（分析/模型/数据/光谱/文献/批次/插件）"
+                    className={`relative inline-flex shrink-0 items-center gap-1 px-2.5 pb-2.5 pt-3 text-[12px] transition-colors ${
+                      SECONDARY_LABEL[panel] ? "font-medium text-[var(--color-ink)] after:absolute after:inset-x-2 after:bottom-0 after:h-[2px] after:rounded-full after:bg-[var(--color-teal)]"
+                        : "text-[var(--color-ink-3)] hover:text-[var(--color-ink-2)]"}`}>
+                    {SECONDARY_LABEL[panel] ?? "更多"} <ChevronDown size={11} />
+                  </button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" aria-label="更多面板">
+                  {PANEL_TABS_SECONDARY.map(([id, label]) => (
+                    <DropdownMenuItem key={id} onSelect={() => openPanel(id)}
+                      className={panel === id ? "font-semibold text-[var(--color-ink)]" : ""}>
+                      {label}
+                    </DropdownMenuItem>
+                  ))}
+                </DropdownMenuContent>
+              </DropdownMenu>
             </TabsList>
-            <TabsContent value="results"><ResultsPanel turn={lastTurn} /></TabsContent>
+            <TabsContent value="results"><ResultsPanel turn={lastTurn} onOpenPanel={openPanel} /></TabsContent>
             <TabsContent value="evidence"><EvidencePanel turn={lastTurn} /></TabsContent>
             <TabsContent value="plots"><PlotsPanel showToast={showToast} /></TabsContent>
             <TabsContent value="catalog"><CatalogPanel showToast={showToast} /></TabsContent>

@@ -1,13 +1,33 @@
 import { useEffect, useState } from "react";
 import { api } from "../../lib/api";
 import { Layers, BookOpen } from "lucide-react";
-import type { Turn } from "../../lib/types";
+import type { PanelId, Turn } from "../../lib/types";
 import { Empty, SourceChip, plotDownloads } from "../shared";
 import { ZoomableImage, plotAssetUrl } from "../ImageZoom";
 import { BrusResult, EvalResult, ExtractResult, InverseResult, LigandResult, MaterialResult, ModelPredictResult, ModelResult, PlotToolCard, PredictResult, RankingResult, SpectraResult } from "../ResultCards";
 
-export function ResultsPanel({ turn }: { turn: Turn | null }) {
-  if (!turn) return <Empty icon={Layers} text="提问后这里会显示结构化结果卡；点击对话中任意一轮可把该轮钉到这里" />;
+function QuickLinks({ onOpenPanel }: { onOpenPanel?: (p: PanelId) => void }) {
+  if (!onOpenPanel) return null;
+  const items: [PanelId, string][] = [["plots", "看图表"], ["catalog", "看样品库四个数字"], ["kb", "查知识库/本地论文"], ["elements", "元素周期表"]];
+  return (
+    <div className="flex flex-wrap justify-center gap-1.5 px-4">
+      {items.map(([id, label]) => (
+        <button key={id} onClick={() => onOpenPanel(id)}
+          className="rounded-full border border-[var(--color-line-strong)] bg-white px-2.5 py-1 text-[11px] text-[var(--color-ink-2)] transition-colors hover:border-[var(--color-teal)] hover:text-[var(--color-teal)]">
+          {label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+export function ResultsPanel({ turn, onOpenPanel }: { turn: Turn | null; onOpenPanel?: (p: PanelId) => void }) {
+  if (!turn) return (
+    <div className="space-y-3">
+      <Empty icon={Layers} text="提问后这里会显示结构化结果卡；点击对话中任意一轮可把该轮钉到这里" />
+      <QuickLinks onOpenPanel={onOpenPanel} />
+    </div>
+  );
   const tr = turn.tools[0]?.result;
   // 任务流水线轮次没有 tools：有图则在这里放大显示（截图里的空白页修复），无图给明确去向
   const imgSec = turn.task?.deliverable?.sections?.find((s) => s.type === "image" && (s.png || s.svg || s.overlay));
@@ -23,7 +43,12 @@ export function ResultsPanel({ turn }: { turn: Turn | null }) {
     );
   }
   if (turn.tools.length === 0) {
-    return <Empty icon={Layers} text={turn.task ? "本轮为任务流程，结果实验单已在对话中显示；点击对话中任意一轮可钉到这里" : "本轮为纯文本回答，没有结构化工具结果；提问含配体/配方/光谱等关键词会触发工具卡"} />;
+    return (
+      <div className="space-y-3">
+        <Empty icon={Layers} text={turn.task ? "本轮为任务流程，结果实验单已在对话中显示；点击对话中任意一轮可钉到这里" : "本轮为纯文本回答，没有结构化工具结果；提问含配体/配方/光谱等关键词会触发工具卡"} />
+        <QuickLinks onOpenPanel={onOpenPanel} />
+      </div>
+    );
   }
   return (
     <div className="space-y-3">
