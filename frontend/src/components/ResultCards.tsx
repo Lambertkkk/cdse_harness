@@ -1,6 +1,12 @@
 import { lazy, Suspense, useEffect, useState } from "react";
 import { AlertTriangle, Box, Download, Maximize2 } from "lucide-react";
 import { Dialog, DialogContent } from "./ui/Dialog";
+import { Badge } from "./ui/Badge";
+import { Button } from "./ui/Button";
+import { NativeSelect } from "./ui/NativeSelect";
+import { Progress } from "./ui/Progress";
+import { Slider } from "./ui/Slider";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "./ui/Table";
 import { compareRows, compareSummary, type LigandItem } from "../lib/ligandCompare";
 import type { PanelId, ToolRun, Turn } from "../lib/types";
 import { Card, Row, SourceChip, plotDownloads } from "./shared";
@@ -41,57 +47,49 @@ export function Ligand3D({ smiles, headgroup, autoLoad = true }: { smiles?: stri
     <div className="mt-3 border-t border-[var(--color-line)] pt-2.5">
       <div className="mb-2 flex items-center gap-1">
         {([["ligand", "配体 3D"], ["surface", "表面包覆"]] as const).map(([id, label]) => (
-          <button key={id} onClick={() => setMode(id)}
-            className={`rounded-[7px] px-2 py-1 text-[11px] transition-colors ${mode === id
-              ? "bg-[var(--color-teal-soft)] font-medium text-[var(--color-teal)]"
-              : "text-[var(--color-ink-3)] hover:bg-[var(--color-rail)] hover:text-[var(--color-ink-2)]"}`}>
+          <Button key={id} size="sm" variant={mode === id ? "accent" : "ghost"} onClick={() => setMode(id)}>
             {label}
-          </button>
+          </Button>
         ))}
         {data?.method && <span className="ml-auto text-[9.5px] text-[var(--color-ink-3)]">{data.method}</span>}
         {data && !busy && (
-          <button onClick={() => setFsOpen(true)} title="放大查看 3D"
-            className="ml-1 inline-flex shrink-0 items-center gap-1 rounded-[7px] border border-[var(--color-line-strong)] px-2 py-1 text-[11px] text-[var(--color-ink-2)] transition-colors hover:border-[var(--color-teal)] hover:text-[var(--color-teal)]">
+          <Button size="sm" variant="secondary" onClick={() => setFsOpen(true)} title="放大查看 3D" className="ml-1">
             <Maximize2 size={11} /> 放大
-          </button>
+          </Button>
         )}
       </div>
       {!started ? (
-        <button onClick={() => setStarted(true)}
-          className="grid w-full place-items-center gap-1.5 rounded-[10px] border border-dashed border-[var(--color-line-strong)] bg-[var(--color-rail)]/60 py-7 text-[11.5px] text-[var(--color-ink-2)] transition-colors hover:border-[var(--color-teal)] hover:text-[var(--color-teal)]">
+        <Button variant="secondary" onClick={() => setStarted(true)}
+          className="grid h-auto w-full place-items-center gap-1.5 border-dashed bg-[var(--color-rail)]/60 py-7 text-[11.5px] hover:border-[var(--color-teal)] hover:text-[var(--color-teal)]">
           <Box size={16} /> 加载 3D 模型（RDKit 构象/表面摆放）
-        </button>
+        </Button>
       ) : null}
       {started && mode === "surface" && (
         <div className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[10.5px] text-[var(--color-ink-3)]">
           <label className="flex items-center gap-1.5">
             配体数
-            <input type="range" min={2} max={16} step={1} value={nLig}
-              onChange={(e) => setNLig(Number(e.target.value))} className="w-16 accent-[var(--color-teal)]" />
+            <Slider aria-label="配体数" min={2} max={16} step={1} value={nLig} onValueChange={setNLig} className="w-16" />
             <span className="w-4 tabular-nums text-[var(--color-ink-2)]">{nLig}</span>
           </label>
           <label className="flex items-center gap-1.5">
             倾角
-            <input type="range" min={0} max={90} step={5} value={tilt}
-              onChange={(e) => setTilt(Number(e.target.value))} className="w-16 accent-[var(--color-teal)]" />
+            <Slider aria-label="倾角" min={0} max={90} step={5} value={tilt} onValueChange={setTilt} className="w-16" />
             <span className="w-7 tabular-nums text-[var(--color-ink-2)]">{tilt}°</span>
           </label>
           <label className="flex items-center gap-1.5">
             核半径
-            <input type="range" min={10} max={50} step={1} value={radius}
-              onChange={(e) => setRadius(Number(e.target.value))} className="w-16 accent-[var(--color-teal)]" />
+            <Slider aria-label="核半径" min={10} max={50} step={1} value={radius} onValueChange={setRadius} className="w-16" />
             <span className="w-8 tabular-nums text-[var(--color-ink-2)]">{radius} Å</span>
           </label>
           <label className="flex items-center gap-1.5">
             壳厚
-            <input type="range" min={0} max={12} step={1} value={shell}
-              onChange={(e) => setShell(Number(e.target.value))} className="w-16 accent-[var(--color-teal)]" />
+            <Slider aria-label="壳厚" min={0} max={12} step={1} value={shell} onValueChange={setShell} className="w-16" />
             <span className="w-7 tabular-nums text-[var(--color-ink-2)]">{shell} Å</span>
           </label>
-          <select value={shellMat} onChange={(e) => setShellMat(e.target.value)}
-            className="rounded-[6px] border border-[var(--color-line-strong)] bg-white px-1.5 py-0.5 text-[10.5px] text-[var(--color-ink-2)]">
+          <NativeSelect aria-label="壳层材料" value={shellMat} onChange={(e) => setShellMat(e.target.value)}
+            className="w-auto py-0.5 text-[10.5px]">
             {["ZnS", "CdS", "ZnSe"].map((m) => <option key={m} value={m}>{m}</option>)}
-          </select>
+          </NativeSelect>
         </div>
       )}
       {busy && <div className="grid place-items-center rounded-[10px] border border-[var(--color-line)] bg-[var(--color-rail)] py-16 text-[11px] text-[var(--color-ink-3)]">生成 3D 构象…</div>}
@@ -142,9 +140,7 @@ export function LigandResult({ r, inline }: { r: any; inline?: boolean }) {
       <div className="mb-3 flex items-end gap-3">
         <div className="text-[30px] font-semibold leading-none text-[var(--color-teal)]">{c.score ?? "—"}<span className="ml-0.5 text-[12px] font-normal text-[var(--color-ink-3)]">/100</span></div>
         <div className="flex-1">
-          <div className="h-1.5 w-full overflow-hidden rounded bg-[var(--color-line)]">
-            <div className="h-full rounded bg-[var(--color-teal)]" style={{ width: `${c.score ?? 0}%` }} />
-          </div>
+          <Progress value={c.score ?? 0} label="COC 相容性初筛分" />
           <div className="mt-1 text-[10.5px] text-[var(--color-ink-3)]">{c.matrix} 初筛 · {c.grade} 级 · 非实测性能</div>
         </div>
       </div>
@@ -185,9 +181,7 @@ export function RankingResult({ r }: { r: any }) {
           <div key={i} className="flex items-center gap-2 rounded-md bg-white px-2 py-1.5 text-[12px]">
             <span className="w-4 text-center text-[10px] font-semibold text-[var(--color-ink-3)]">{i + 1}</span>
             <span className="min-w-0 flex-1 truncate font-medium">{x.candidate}</span>
-            <div className="h-1.5 w-16 overflow-hidden rounded bg-[var(--color-line)]">
-              <div className="h-full rounded bg-[var(--color-teal)]" style={{ width: `${x.score ?? 0}%` }} />
-            </div>
+            <Progress value={x.score ?? 0} className="w-16 shrink-0" label="相容性初筛分" />
             <span className="w-8 text-right text-[11px] font-semibold text-[var(--color-teal)]">{x.score ?? "—"}</span>
             <span className="w-4 text-center text-[10px] text-[var(--color-ink-3)]">{x.grade}</span>
           </div>
@@ -425,16 +419,17 @@ export function PlotToolCard({ t, onOpenPanel }: { t: ToolRun; onOpenPanel?: (p:
         <SourceChip s={r.source_type || "plot_artifact"} />
         <span className="ml-auto flex items-center gap-1.5">
           {downloads.map((d) => (
-            <a key={d.label} href={d.href} download title={`下载 ${d.label}`}
-              className="inline-flex items-center gap-1 rounded-[6px] border border-[var(--color-line-strong)] px-1.5 py-0.5 text-[10.5px] text-[var(--color-ink-2)] transition-colors hover:border-[var(--color-teal)] hover:text-[var(--color-teal)]">
-              <Download size={10} />{d.label}
-            </a>
+            <Button key={d.label} asChild variant="secondary" size="xs" title={`下载 ${d.label}`}>
+              <a href={d.href} download>
+                <Download size={10} />{d.label}
+              </a>
+            </Button>
           ))}
           {onOpenPanel && (
-            <button onClick={() => onOpenPanel(isAnalysis ? "analysis" : "plots")}
-              className="rounded-[6px] px-1.5 py-0.5 text-[10.5px] text-[var(--color-teal)] transition-colors hover:bg-[var(--color-teal-soft)]">
+            <Button variant="ghost" size="xs" onClick={() => onOpenPanel(isAnalysis ? "analysis" : "plots")}
+              className="text-[var(--color-teal)] hover:bg-[var(--color-teal-soft)]">
               在右侧面板打开
-            </button>
+            </Button>
           )}
         </span>
       </div>
@@ -460,30 +455,28 @@ export function LigandCompareCard({ items, title = "配体两两对比" }: { ite
   const summary = compareSummary(items);
   return (
     <Card title={title} right={<SourceChip s="heuristic_screening" />}>
-      <div className="overflow-x-auto">
-        <table className="w-full border-collapse text-[11.5px]">
-          <thead>
-            <tr className="border-b border-[var(--color-line)] bg-[var(--color-rail)]/70 text-left">
-              <th className="whitespace-nowrap px-2.5 py-1.5 font-semibold text-[var(--color-ink-3)]">维度</th>
-              {items.map((it, i) => (
-                <th key={i} className="whitespace-nowrap px-2.5 py-1.5 font-semibold text-[var(--color-ink)]" title={it.name}>{it.name}</th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((r) => (
-              <tr key={r.label} className="border-b border-[var(--color-line)]/60 last:border-0">
-                <td className="whitespace-nowrap px-2.5 py-1.5 text-[var(--color-ink-3)]">{r.label}</td>
-                {r.values.map((v, i) => (
-                  <td key={i} className={`whitespace-nowrap px-2.5 py-1.5 tabular-nums text-[var(--color-ink-2)] ${r.best === i ? "bg-[var(--color-teal-soft)] font-semibold text-[var(--color-teal)]" : ""}`}>
-                    {v ?? "—"}
-                  </td>
-                ))}
-              </tr>
+      <Table className="text-[11.5px]">
+        <TableHeader>
+          <TableRow className="border-b border-[var(--color-line)]">
+            <TableHead className="text-[var(--color-ink-3)]">维度</TableHead>
+            {items.map((it, i) => (
+              <TableHead key={i} className="text-[var(--color-ink)]" title={it.name}>{it.name}</TableHead>
             ))}
-          </tbody>
-        </table>
-      </div>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {rows.map((r) => (
+            <TableRow key={r.label} className="border-b border-[var(--color-line)]/60 last:border-0">
+              <TableCell className="text-[var(--color-ink-3)]">{r.label}</TableCell>
+              {r.values.map((v, i) => (
+                <TableCell key={i} className={`text-[var(--color-ink-2)] ${r.best === i ? "bg-[var(--color-teal-soft)] font-semibold text-[var(--color-teal)]" : ""}`}>
+                  {v ?? "—"}
+                </TableCell>
+              ))}
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
       {summary.length > 0 && (
         <div className="mt-2 space-y-0.5">
           {summary.map((s, i) => <p key={i} className="m-0 text-[11px] leading-relaxed text-[var(--color-ink-2)]">· {s}</p>)}
@@ -500,11 +493,11 @@ const ANCHOR_ZH: Record<string, string> = {
   carboxyl: "羧酸头基", phosphonic: "膦酸头基", phosphine_oxide: "磷氧头基",
   thiol: "硫醇头基", amine: "胺头基", zwitterion: "两性离子头基", phosphine: "膦头基", other: "其他头基",
 };
-const VERDICT_ZH: Record<string, { label: string; cls: string }> = {
-  supported: { label: "有支持证据", cls: "bg-emerald-50 text-emerald-700 border-emerald-200" },
-  contradicted: { label: "被反证", cls: "bg-red-50 text-red-700 border-red-200" },
-  inconclusive: { label: "证据不足", cls: "bg-amber-50 text-amber-700 border-amber-200" },
-  insufficient_data: { label: "样本不足", cls: "bg-slate-100 text-slate-600 border-slate-200" },
+const VERDICT_ZH: Record<string, { label: string; variant: "emerald" | "danger" | "amber" | "neutral" }> = {
+  supported: { label: "有支持证据", variant: "emerald" },
+  contradicted: { label: "被反证", variant: "danger" },
+  inconclusive: { label: "证据不足", variant: "amber" },
+  insufficient_data: { label: "样本不足", variant: "neutral" },
 };
 
 /** 配体发现结果卡：候选名/分数条/中文原则结论——不再把裸 SMILES 与统计代号摊给用户看。 */
@@ -525,9 +518,7 @@ export function DiscoveryResult({ r }: { r: any }) {
           <div key={i} className="flex items-center gap-2.5 rounded-[8px] bg-white px-2.5 py-1.5 text-[12px] ring-1 ring-[var(--color-line)]">
             <span className="w-4 shrink-0 text-center font-semibold text-[var(--color-ink-3)]">{i + 1}</span>
             <span className="min-w-0 flex-1 truncate font-medium text-[var(--color-ink)]" title={c.smiles}>{labelOf(c)}</span>
-            <span className="hidden h-1.5 w-20 shrink-0 overflow-hidden rounded bg-[var(--color-rail)] min-[420px]:block">
-              <span className="block h-full rounded bg-[var(--color-teal)]" style={{ width: `${Math.min(100, c.score ?? 0)}%` }} />
-            </span>
+            <Progress value={c.score ?? 0} className="hidden w-20 shrink-0 min-[420px]:block" label="启发式相容性分数" />
             <span className="w-12 shrink-0 text-right font-semibold tabular-nums text-[var(--color-teal)]">{c.score ?? "—"} 分</span>
           </div>
         ))}
@@ -541,10 +532,10 @@ export function DiscoveryResult({ r }: { r: any }) {
         <div className="mt-3 space-y-1.5 border-t border-[var(--color-line)] pt-2.5">
           <div className="text-[10.5px] font-medium uppercase tracking-wide text-[var(--color-ink-3)]">设计原则（统计检验）</div>
           {(r.principles || []).map((p: any, i: number) => {
-            const v = VERDICT_ZH[p.verdict] || { label: p.verdict, cls: "bg-slate-100 text-slate-600 border-slate-200" };
+            const v = VERDICT_ZH[p.verdict] || { label: p.verdict, variant: "neutral" as const };
             return (
               <div key={i} className="flex flex-wrap items-center gap-1.5 text-[11.5px]">
-                <span className={`inline-flex items-center rounded border px-1.5 py-px text-[10px] leading-4 ${v.cls}`}>{v.label}</span>
+                <Badge variant={v.variant}>{v.label}</Badge>
                 <span className="font-medium">{p.id}</span>
                 <span className="mono min-w-0 flex-1 truncate text-[10.5px] text-[var(--color-ink-2)]" title={p.smarts}>{p.smarts}</span>
                 <span className="shrink-0 tabular-nums text-[var(--color-ink-3)]">

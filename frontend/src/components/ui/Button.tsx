@@ -1,4 +1,5 @@
 import * as React from "react";
+import { Slot } from "@radix-ui/react-slot";
 import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "../../lib/cn";
 
@@ -39,12 +40,17 @@ const buttonVariants = cva(
 
 export interface ButtonProps
   extends React.ButtonHTMLAttributes<HTMLButtonElement>,
-    VariantProps<typeof buttonVariants> {}
+    VariantProps<typeof buttonVariants> {
+  /** 作为子元素渲染（链接样式用按钮外观时挂 <a>），走 Radix Slot。 */
+  asChild?: boolean;
+}
 
 export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
-  ({ className, variant, size, type = "button", ...props }, ref) => (
-    <button ref={ref} type={type} className={cn(buttonVariants({ variant, size }), className)} {...props} />
-  ),
+  ({ className, variant, size, type = "button", asChild = false, ...props }, ref) => {
+    const cls = cn(buttonVariants({ variant, size }), className);
+    if (asChild) return <Slot ref={ref} className={cls} {...(props as any)} />;
+    return <button ref={ref} type={type} className={cls} {...props} />;
+  },
 );
 Button.displayName = "Button";
 

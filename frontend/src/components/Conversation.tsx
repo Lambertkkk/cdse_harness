@@ -2,6 +2,8 @@ import { useState } from "react";
 import { AlertTriangle, ArrowUp, CheckCircle2, ChevronDown } from "lucide-react";
 import type { Deliverable, PanelId, TaskResult, ToolRun, Turn } from "../lib/types";
 import { SourceChip, plotDownloads } from "./shared";
+import { Button } from "./ui/Button";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "./ui/Table";
 import { InlineArtifacts } from "./ResultCards";
 import { ZoomableImage, plotAssetUrl } from "./ImageZoom";
 import { ThinkingOrb } from "./cilo/thinking-orb/thinking-orb";
@@ -120,19 +122,21 @@ function AnswerBlock({ text }: { text: string }) {
   const flushTable = (key: number) => {
     if (!table.length) return;
     out.push(
-      <div key={`t${key}`} className="my-1 overflow-x-auto rounded-lg border border-[var(--color-line)]">
-        <table className="w-full text-[12.5px]">
-          <thead><tr className="bg-[var(--color-rail)] text-left text-[10.5px] uppercase tracking-wide text-[var(--color-ink-3)]">
-            {table[0].map((c, j) => <th key={j} className="px-3 py-2 font-semibold"><Inline text={c} /></th>)}
-          </tr></thead>
-          <tbody>
+      <div key={`t${key}`} className="my-1 rounded-lg border border-[var(--color-line)]">
+        <Table>
+          <TableHeader>
+            <TableRow className="text-[10.5px] uppercase tracking-wide text-[var(--color-ink-3)]">
+              {table[0].map((c, j) => <TableHead key={j} className="font-semibold"><Inline text={c} /></TableHead>)}
+            </TableRow>
+          </TableHeader>
+          <TableBody>
             {table.slice(1).map((row, r) => (
-              <tr key={r} className="border-t border-[var(--color-line)] odd:bg-white/60">
-                {row.map((c, j) => <td key={j} className="px-3 py-2 align-top text-[var(--color-ink-2)]"><Inline text={c} /></td>)}
-              </tr>
+              <TableRow key={r} className="border-t border-[var(--color-line)] odd:bg-white/60">
+                {row.map((c, j) => <TableCell key={j} className="text-[var(--color-ink-2)]"><Inline text={c} /></TableCell>)}
+              </TableRow>
             ))}
-          </tbody>
-        </table>
+          </TableBody>
+        </Table>
       </div>
     );
     table = [];
@@ -255,9 +259,10 @@ function DeliverableCard({ d, onOpenPanel }: { d: Deliverable; onOpenPanel?: (p:
                 <span className="text-[10.5px] font-medium uppercase tracking-wide text-[var(--color-ink-3)]">{s.title}</span>
                 <SourceChip s="plot_artifact" />
                 {onOpenPanel && (
-                  <button onClick={() => onOpenPanel("plots")} className="ml-auto rounded-[6px] px-1.5 py-0.5 text-[10.5px] text-[var(--color-teal)] transition-colors hover:bg-[var(--color-teal-soft)]">
+                  <Button variant="ghost" size="xs" onClick={() => onOpenPanel("plots")}
+                    className="ml-auto text-[var(--color-teal)] hover:bg-[var(--color-teal-soft)]">
                     在右侧面板打开
-                  </button>
+                  </Button>
                 )}
               </div>
               <ZoomableImage src={src} alt={s.caption || s.title} caption={s.caption} downloads={downloads} />
@@ -283,25 +288,25 @@ function DeliverableCard({ d, onOpenPanel }: { d: Deliverable; onOpenPanel?: (p:
           return (
             <div key={i}>
               <div className="mb-2 text-[12px] font-medium uppercase tracking-wide text-[var(--color-ink-3)]">{s.title}</div>
-              <div className="overflow-x-auto rounded-[10px] border border-[var(--color-line)] bg-white">
-                <table className="w-full border-collapse text-[12.5px]">
-                  <thead>
-                    <tr className="bg-[var(--color-rail)]">
+              <div className="rounded-[10px] border border-[var(--color-line)] bg-white">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
                       {(s.columns || []).map((c, j) => (
-                        <th key={j} className="whitespace-nowrap px-3 py-2 text-left font-medium text-[var(--color-ink-2)]">{c}</th>
+                        <TableHead key={j}>{c}</TableHead>
                       ))}
-                    </tr>
-                  </thead>
-                  <tbody>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
                     {(s.rows || []).map((r, j) => (
-                      <tr key={j} className={j === 0 ? "bg-[var(--color-teal-soft)]/40" : ""}>
+                      <TableRow key={j} className={j === 0 ? "bg-[var(--color-teal-soft)]/40" : ""}>
                         {r.map((c, k) => (
-                          <td key={k} title={String(c)} className="whitespace-nowrap px-3 py-2 tabular-nums text-[var(--color-ink)]">{c}</td>
+                          <TableCell key={k} title={String(c)}>{c}</TableCell>
                         ))}
-                      </tr>
+                      </TableRow>
                     ))}
-                  </tbody>
-                </table>
+                  </TableBody>
+                </Table>
               </div>
               {s.note && <p className="m-0 mt-1.5 text-[11px] leading-relaxed text-[var(--color-ink-3)]">{s.note}</p>}
             </div>
@@ -367,10 +372,10 @@ function TaskCard({ t, onPick, onOpenPanel }: { t: TaskResult; onPick?: (v: stri
         {(t.options || []).length > 0 && onPick && (
           <div className="mt-2.5 flex flex-wrap gap-1.5">
             {t.options!.map((o) => (
-              <button key={o} onClick={() => onPick(o)}
-                className="rounded-[7px] border border-[var(--color-line-strong)] px-2.5 py-1 text-[11.5px] text-[var(--color-ink-2)] transition-colors hover:border-[var(--color-teal)] hover:text-[var(--color-teal)]">
+              <Button key={o} variant="secondary" size="sm" onClick={() => onPick(o)}
+                className="rounded-full hover:border-[var(--color-teal)] hover:text-[var(--color-teal)]">
                 {o}
-              </button>
+              </Button>
             ))}
           </div>
         )}

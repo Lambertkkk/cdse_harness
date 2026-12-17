@@ -1,33 +1,36 @@
-import type { ReactNode } from "react";
 import { plotAssetUrl } from "./ImageZoom";
+import { Badge, type BadgeProps } from "./ui/Badge";
 
-export const SOURCE_META: Record<string, { label: string; cls: string }> = {
-  computed_descriptor: { label: "计算", cls: "bg-teal-50 text-teal-700 border-teal-200" },
-  heuristic_screening: { label: "启发式", cls: "bg-amber-50 text-amber-700 border-amber-200" },
-  literature_evidence: { label: "文献", cls: "bg-sky-50 text-sky-700 border-sky-200" },
-  patent_sample_evidence: { label: "专利样本", cls: "bg-violet-50 text-violet-700 border-violet-200" },
-  model_prediction: { label: "模型", cls: "bg-indigo-50 text-indigo-700 border-indigo-200" },
-  computed_from_spectrum: { label: "光谱计算", cls: "bg-teal-50 text-teal-700 border-teal-200" },
-  evaluation_metric: { label: "评测", cls: "bg-slate-100 text-slate-600 border-slate-200" },
-  notebook_record: { label: "实验记录", cls: "bg-emerald-50 text-emerald-700 border-emerald-200" },
-  literature_extraction: { label: "文献抽取", cls: "bg-sky-50 text-sky-700 border-sky-200" },
-  domain_reference: { label: "领域参考", cls: "bg-stone-100 text-stone-600 border-stone-200" },
-  comsol_simulation: { label: "COMSOL 仿真", cls: "bg-indigo-50 text-indigo-700 border-indigo-200" },
-  geometry_construction: { label: "几何构造", cls: "bg-slate-100 text-slate-600 border-slate-200" },
-  geometry_comparison: { label: "几何对比", cls: "bg-slate-100 text-slate-600 border-slate-200" },
-  vdw_cross_section: { label: "vdW 截面", cls: "bg-slate-100 text-slate-600 border-slate-200" },
-  geometry_export: { label: "结构导出", cls: "bg-slate-100 text-slate-600 border-slate-200" },
-  plot_artifact: { label: "图表产物", cls: "bg-cyan-50 text-cyan-700 border-cyan-200" },
-  digitized: { label: "读图数字化", cls: "bg-orange-50 text-orange-700 border-orange-200" },
-  mechanism_evidence: { label: "机理证据图", cls: "bg-teal-50 text-teal-700 border-teal-200" },
-  computed_from_data: { label: "数据计算", cls: "bg-slate-100 text-slate-600 border-slate-200" },
-  local_paper: { label: "本地论文", cls: "bg-rose-50 text-rose-700 border-rose-200" },
+export { Card } from "./ui/Card";
+
+/** 来源 → {标签, Badge 变体}：颜色只在这里定义一次。 */
+const SOURCE_META: Record<string, { label: string; variant: NonNullable<BadgeProps["variant"]> }> = {
+  computed_descriptor: { label: "计算", variant: "teal" },
+  heuristic_screening: { label: "启发式", variant: "amber" },
+  literature_evidence: { label: "文献", variant: "sky" },
+  patent_sample_evidence: { label: "专利样本", variant: "violet" },
+  model_prediction: { label: "模型", variant: "accent" },
+  computed_from_spectrum: { label: "光谱计算", variant: "teal" },
+  evaluation_metric: { label: "评测", variant: "neutral" },
+  notebook_record: { label: "实验记录", variant: "emerald" },
+  literature_extraction: { label: "文献抽取", variant: "sky" },
+  domain_reference: { label: "领域参考", variant: "stone" },
+  comsol_simulation: { label: "COMSOL 仿真", variant: "accent" },
+  geometry_construction: { label: "几何构造", variant: "neutral" },
+  geometry_comparison: { label: "几何对比", variant: "neutral" },
+  vdw_cross_section: { label: "vdW 截面", variant: "neutral" },
+  geometry_export: { label: "结构导出", variant: "neutral" },
+  plot_artifact: { label: "图表产物", variant: "cyan" },
+  digitized: { label: "读图数字化", variant: "orange" },
+  mechanism_evidence: { label: "机理证据图", variant: "teal" },
+  computed_from_data: { label: "数据计算", variant: "neutral" },
+  local_paper: { label: "本地论文", variant: "rose" },
 };
 
 export function SourceChip({ s }: { s?: string }) {
   const m = s ? SOURCE_META[s] : undefined;
   if (!m) return null;
-  return <span className={`inline-flex items-center rounded border px-1.5 py-px text-[10px] leading-4 ${m.cls}`}>{m.label}</span>;
+  return <Badge variant={m.variant}>{m.label}</Badge>;
 }
 
 export function Row({ k, v }: { k: string; v: string }) {
@@ -47,18 +50,6 @@ export function Empty({ icon: Icon, text }: { icon: any; text: string }) {
       </span>
       <span className="max-w-[240px] text-[11.5px] leading-relaxed text-[var(--color-ink-3)]">{text}</span>
     </div>
-  );
-}
-
-export function Card({ title, children, right }: { title: string; children: React.ReactNode; right?: React.ReactNode }) {
-  return (
-    <section className="rounded-[var(--radius-card)] border border-[var(--color-line)] bg-[var(--color-canvas)]">
-      <div className="flex items-center justify-between gap-2 border-b border-[var(--color-line)] px-3.5 py-2.5">
-        <h3 className="m-0 text-[12px] font-semibold text-[var(--color-ink-2)]">{title}</h3>
-        {right}
-      </div>
-      <div className="p-3.5">{children}</div>
-    </section>
   );
 }
 
