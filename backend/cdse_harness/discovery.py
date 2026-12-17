@@ -77,6 +77,22 @@ def _smiles_name_map():
     return _SMILES_NAME_CACHE
 
 
+def name_for_smiles(smi) -> str | None:
+    """SMILES → 展示名（词表 canonical 反查；先原样再 RDKit canonical 化）。"""
+    m = _smiles_name_map()
+    if smi in m:
+        return m[smi]
+    mods = _rdkit()
+    if mods:
+        try:
+            mol = mods[0].MolFromSmiles(str(smi))
+            if mol is not None:
+                return m.get(mods[0].MolToSmiles(mol))
+        except Exception:  # noqa: BLE001
+            pass
+    return None
+
+
 def candidate_label(rec) -> str:
     """候选分子的可读标签：已知配体给名字，未知给「头基＋重原子数」——永远不直接把 SMILES 当名字展示。"""
     anchor_zh = ANCHOR_ZH.get(rec.get("anchor") or "", rec.get("anchor") or "—")

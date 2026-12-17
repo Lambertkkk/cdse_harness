@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useState } from "react";
 import { AlertTriangle, Box, Download, Maximize2 } from "lucide-react";
 import { Dialog, DialogContent } from "./ui/Dialog";
+import { compareRows, compareSummary, type LigandItem } from "../lib/ligandCompare";
 import type { PanelId, ToolRun, Turn } from "../lib/types";
 import { Card, Row, SourceChip, plotDownloads } from "./shared";
 import { ZoomableImage, plotAssetUrl } from "./ImageZoom";
@@ -177,6 +178,7 @@ export function LigandResult({ r, inline }: { r: any; inline?: boolean }) {
 export function RankingResult({ r }: { r: any }) {
   const rows = r.ranking || [];
   return (
+    <>
     <Card title={`${r.matrix || "COC"} 相容性初筛排序`} right={<SourceChip s="heuristic_screening" />}>
       <div className="space-y-1.5">
         {rows.map((x: any, i: number) => (
@@ -193,6 +195,11 @@ export function RankingResult({ r }: { r: any }) {
       </div>
       {r.disclaimer && <p className="m-0 mt-2 text-[10.5px] leading-relaxed text-[var(--color-ink-3)]">{r.disclaimer}</p>}
     </Card>
+    {rows.length >= 2 && (
+      <LigandCompareCard title="两两对比（初筛口径）"
+        items={rows.map((x: any) => ({ name: String(x.candidate), score: x.score ?? null, grade: x.grade ?? null }))} />
+    )}
+    </>
   );
 }
 
@@ -441,6 +448,54 @@ export function PlotToolCard({ t, onOpenPanel }: { t: ToolRun; onOpenPanel?: (p:
   );
 }
 
+export const HEADGROUP_ZH: Record<string, string> = {
+  carboxylate: "羧酸根", carboxyl: "羧酸头基", amine: "胺", thiol: "硫醇",
+  phosphine_oxide: "磷氧", phosphonic: "膦酸", phosphine: "膦", unknown: "未知头基",
+};
+
+/** 两两/多路配体对比卡：逐维度对照表 + 差值摘要。红线：初筛分≠实测、几何覆盖≠钝化度，不给钝化总分。 */
+export function LigandCompareCard({ items, title = "配体两两对比" }: { items: LigandItem[]; title?: string }) {
+  if (items.length < 2) return null;
+  const rows = compareRows(items);
+  const summary = compareSummary(items);
+  return (
+    <Card title={title} right={<SourceChip s="heuristic_screening" />}>
+      <div className="overflow-x-auto">
+        <table className="w-full border-collapse text-[11.5px]">
+          <thead>
+            <tr className="border-b border-[var(--color-line)] bg-[var(--color-rail)]/70 text-left">
+              <th className="whitespace-nowrap px-2.5 py-1.5 font-semibold text-[var(--color-ink-3)]">维度</th>
+              {items.map((it, i) => (
+                <th key={i} className="whitespace-nowrap px-2.5 py-1.5 font-semibold text-[var(--color-ink)]" title={it.name}>{it.name}</th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((r) => (
+              <tr key={r.label} className="border-b border-[var(--color-line)]/60 last:border-0">
+                <td className="whitespace-nowrap px-2.5 py-1.5 text-[var(--color-ink-3)]">{r.label}</td>
+                {r.values.map((v, i) => (
+                  <td key={i} className={`whitespace-nowrap px-2.5 py-1.5 tabular-nums text-[var(--color-ink-2)] ${r.best === i ? "bg-[var(--color-teal-soft)] font-semibold text-[var(--color-teal)]" : ""}`}>
+                    {v ?? "—"}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {summary.length > 0 && (
+        <div className="mt-2 space-y-0.5">
+          {summary.map((s, i) => <p key={i} className="m-0 text-[11px] leading-relaxed text-[var(--color-ink-2)]">· {s}</p>)}
+        </div>
+      )}
+      <p className="m-0 mt-2 text-[10.5px] leading-relaxed text-[var(--color-amber)]">
+        初筛分为启发式代理（非实测）；截面/间距/覆盖率仅几何量，不代表钝化效果或结合能——最终以实验或 DFT 为准。
+      </p>
+    </Card>
+  );
+}
+
 const ANCHOR_ZH: Record<string, string> = {
   carboxyl: "羧酸头基", phosphonic: "膦酸头基", phosphine_oxide: "磷氧头基",
   thiol: "硫醇头基", amine: "胺头基", zwitterion: "两性离子头基", phosphine: "膦头基", other: "其他头基",
@@ -516,12 +571,54 @@ export function InlineArtifacts({ turn, onOpenPanel }: { turn: Turn; onOpenPanel
     && (/^model_(train|auto)$/.test(t.name) || /^model_(predict|suggest)$/.test(t.name)));
   const ligands = turn.tools.filter((t) => t.ok !== false && /analyze_ligand|ligand_card/.test(t.name) && t.result?.descriptor?.smiles);
   const discoveries = turn.tools.filter((t) => t.ok !== false && t.name === "ligand_discovery" && t.result?.candidates);
-  if (!plots.length && !models.length && !ligands.length && !discoveries.length) return null;
+  const rankings = turn.tools.filter((t) => t.ok !== false && t.name === "recommend_ligands" && (t.result?.ranking || []).length >= 2);
+  const packings = turn.tools.filter((t) => t.ok !== false && t.name === "ligand_packing_compare" && (t.result?.rows || []).length >= 2);
+
+  // 同一轮里分析了 ≥2 个配体（或叠加几何对比行）→ 自动合成两两对比卡（按 SMILES 合并描述符与几何指标）
+  const packRowBySmiles = new Map<string, any>();
+  packings.forEach((t) => (t.result.rows || []).forEach((row: any) => { if (row.smiles) packRowBySmiles.set(row.smiles, row); }));
+  const ligandItems: LigandItem[] = [];
+  const seenSmiles = new Set<string>();
+  ligands.forEach((t) => {
+    const d = t.result.descriptor || {};
+    const c = t.result.compatibility || {};
+    const smi = d.smiles;
+    if (!smi || seenSmiles.has(smi)) return;
+    seenSmiles.add(smi);
+    const pk = packRowBySmiles.get(smi);
+    ligandItems.push({
+      name: d.chinese_name || d.canonical || t.result?.descriptor?.canonical || "配体",
+      headgroup: HEADGROUP_ZH[d.headgroup] || d.headgroup || pk?.headgroup || null,
+      binding: d.binding_class || pk?.binding_class || null,
+      chain: d.chain_carbons ?? null,
+      score: c.score ?? pk?.matrix_score ?? null,
+      grade: c.grade ?? pk?.matrix_grade ?? null,
+      area: pk?.area_A2 ?? null, gap: pk?.min_interligand_gap_A ?? null,
+      coverage: pk?.coverage_fraction ?? null, crowded: pk?.crowded ?? null,
+      logp: d.rdkit_mol_logp ?? null, tpsa: d.rdkit_tpsa ?? null,
+    });
+  });
+  // 只有几何对比、没有逐个配体分析时，直接用对比行做卡
+  const packingItems: LigandItem[] = packings.flatMap((t) => (t.result.rows || []).map((row: any) => ({
+    name: row.name || `${HEADGROUP_ZH[row.headgroup] || row.headgroup || "配体"}配体`,
+    headgroup: HEADGROUP_ZH[row.headgroup] || row.headgroup || null,
+    binding: row.binding_class || null,
+    score: row.matrix_score ?? null, grade: row.matrix_grade ?? null,
+    area: row.area_A2 ?? null, gap: row.min_interligand_gap_A ?? null,
+    coverage: row.coverage_fraction ?? null, crowded: row.crowded ?? null,
+  })));
+
+  if (!plots.length && !models.length && !ligands.length && !discoveries.length && !rankings.length && !packings.length) return null;
   return (
     <div className="space-y-2.5">
       {plots.map((t) => <PlotToolCard key={`p-${t.id}`} t={t} onOpenPanel={onOpenPanel} />)}
       {discoveries.map((t) => <DiscoveryResult key={`d-${t.id}`} r={t.result || {}} />)}
+      {rankings.map((t) => <RankingResult key={`r-${t.id}`} r={t.result || {}} />)}
       {ligands.map((t) => <LigandResult key={`l-${t.id}`} r={t.result || {}} inline />)}
+      {ligandItems.length >= 2 && <LigandCompareCard items={ligandItems} />}
+      {ligandItems.length < 2 && packingItems.length >= 2 && (
+        <LigandCompareCard title="几何两两对比" items={packingItems} />
+      )}
       {models.map((t) => (
         <div key={`m-${t.id}`}>
           {/^model_(train|auto)$/.test(t.name)

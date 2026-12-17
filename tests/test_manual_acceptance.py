@@ -97,6 +97,28 @@ class TestManualFailSafes(unittest.TestCase):
         self.assertIn("同为 97.0 分", txt)
         self.assertIn("data/discovery_runs/DTEST.jsonl", txt)
 
+    def test_packing_compare_rows_named_and_rendered_readably(self):
+        """多配体对比：行内带中文名（不摊裸 SMILES），渲染含极值点名与几何免责。"""
+        from cdse_harness import structure3d
+        from cdse_harness.service import HarnessService
+        r = structure3d.ligand_packing_compare(
+            ["CCCCCCCCC=CCCCCCCCC(=O)O", "CCCCCCCCP(=O)(CCCCCCCC)CCCCCCCC"], matrix="COC")
+        names = [x.get("name") for x in r["rows"]]
+        self.assertTrue(any(names), r["rows"])
+        txt = HarnessService()._render_ext("ligand_packing_compare", r)
+        self.assertNotIn("CCCCCCCCC", txt)
+        self.assertIn("最拥挤", txt)
+        self.assertIn("几何覆盖", txt)
+
+    def test_recommend_render_pairwise_delta(self):
+        from cdse_harness.service import HarnessService
+        res = {"ok": True, "matrix": "COC", "disclaimer": "启发式初筛，非实测。",
+               "ranking": [{"candidate": "OA", "score": 97.0, "grade": "A", "rationale": ["头基匹配"]},
+                           {"candidate": "OAm", "score": 92.0, "grade": "A", "rationale": ["链长合适"]}]}
+        txt = HarnessService()._render_ext("recommend_ligands", res)
+        self.assertIn("OA 比 OAm 高 5.0 分", txt)
+        self.assertIn("启发式初筛", txt)
+
     def test_catalog_import_requires_explicit_dir(self):
         """样品导入必须显式给真实数据目录，不默认导教学包。"""
         from cdse_harness.service import HarnessService

@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { api } from "../../lib/api";
 import { Card, Row, SourceChip } from "../shared";
-import { Ligand3D } from "../ResultCards";
+import { HEADGROUP_ZH, Ligand3D, LigandCompareCard } from "../ResultCards";
 
 /** 结构分析：输入 SMILES 或配体名 → 描述符 + 3D + 表面几何 + 配位估算。preset 供元素面板跳转预设。 */
 export function StructurePanel({ showToast, preset }: { showToast: (m: string) => void; preset?: string }) {
@@ -211,6 +211,19 @@ function PackingCompare() {
             </tbody>
           </table>
           <p className="m-0 mt-1.5 text-[10px] leading-relaxed text-[var(--color-amber)]">{res.warning}</p>
+        </div>
+      )}
+      {res && (res.rows || []).length >= 2 && (
+        <div className="mt-3">
+          <LigandCompareCard title="两两对比（几何+初筛）"
+            items={(res.rows || []).map((x: any) => ({
+              name: x.name || shortLigand(x, rows),
+              headgroup: HEADGROUP_ZH[x.headgroup] || x.headgroup || null,
+              binding: x.binding_class || null,
+              score: x.matrix_score ?? null, grade: x.matrix_grade ?? null,
+              area: x.area_A2 ?? null, gap: x.min_interligand_gap_A ?? null,
+              coverage: x.coverage_fraction ?? null, crowded: x.crowded ?? null,
+            }))} />
         </div>
       )}
     </Card>

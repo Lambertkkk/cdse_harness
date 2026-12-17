@@ -1096,6 +1096,53 @@ class HarnessService:
             for w in (res.get("warnings") or [])[:4]:
                 lines.append(f"- 注意：{w}")
             return "\n".join(lines)
+        if tool == "recommend_ligands":
+            ranking = res.get("ranking") or []
+            lines = [f"【配体推荐 · {res.get('matrix')} 基质】按启发式相容性初筛排序（非实测）："]
+            for i, c in enumerate(ranking, 1):
+                rat = "；".join((c.get("rationale") or [])[:2])
+                lines.append(f"{i}. {c.get('candidate')}：{c.get('score')} 分（{c.get('grade')} 级）" + (f" — {rat}" if rat else ""))
+            if len(ranking) >= 2:
+                top, second = ranking[0], ranking[1]
+                try:
+                    delta = round(float(top.get("score")) - float(second.get("score")), 1)
+                except (TypeError, ValueError):
+                    delta = None
+                if delta is not None:
+                    lines.append(f"两两差：{top.get('candidate')} 比 {second.get('candidate')} 高 {delta} 分（仅启发式初筛口径）；"
+                                 "其余候选不要按名次差当优劣，需结合头基与实验复验。")
+            if res.get("disclaimer"):
+                lines.append(f"- {res['disclaimer']}")
+            return "\n".join(lines)
+        if tool == "ligand_packing_compare":
+            hg_zh = {"carboxylate": "羧酸根", "amine": "胺", "thiol": "硫醇", "phosphine_oxide": "磷氧",
+                     "phosphonic": "膦酸", "phosphine": "膦", "unknown": "未知头基"}
+            rows = res.get("rows") or []
+
+            def _label(x):
+                if x.get("name"):
+                    return x["name"]
+                return f"{hg_zh.get(x.get('headgroup') or '', x.get('headgroup') or '配体')}配体"
+            lines = [f"【多配体几何对比】基质 {res.get('matrix')}，核半径 {res.get('radius_A')} Å，"
+                     f"壳 {res.get('shell')}，密度 {res.get('n_ligands')} 个/倾角 {res.get('tilt_deg')}°（按几何覆盖率降序）："]
+            for i, x in enumerate(rows, 1):
+                cov = x.get("coverage_fraction")
+                lines.append(f"{i}. {_label(x)}：截面 {x.get('area_A2')} Å² · 最小间距 {x.get('min_interligand_gap_A')} Å"
+                             f"（{'重叠' if x.get('crowded') else '不重叠'}）· 几何覆盖率 {round(cov * 100, 1) if cov is not None else '—'}%"
+                             f" · 初筛 {x.get('matrix_score')} 分")
+            with_area = [x for x in rows if x.get("area_A2") is not None]
+            with_gap = [x for x in rows if x.get("min_interligand_gap_A") is not None]
+            if with_area:
+                m = max(with_area, key=lambda x: x["area_A2"])
+                lines.append(f"最占地：{_label(m)}（{m['area_A2']} Å²，头基截面最大）。")
+            if with_gap:
+                m = min(with_gap, key=lambda x: x["min_interligand_gap_A"])
+                lines.append(f"最拥挤：{_label(m)}（最小间距 {m['min_interligand_gap_A']} Å）；几何覆盖≠钝化度，不据此排名效果。")
+            if res.get("note"):
+                lines.append(f"- {res['note']}")
+            if res.get("warning"):
+                lines.append(f"- 边界：{res['warning']}")
+            return "\n".join(lines)
         return json.dumps(res, ensure_ascii=False, indent=2)
 
     # ---------------- LLM tool loop (OpenAI compatible) ----------------

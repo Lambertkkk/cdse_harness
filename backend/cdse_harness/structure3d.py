@@ -485,9 +485,10 @@ def ligand_packing_compare(smiles_list, matrix="COC", radius=25.0, shell_thickne
 
     明确不输出：总分 / 结合能 / 钝化效果。这些只能由实验或 DFT 得到。
     """
+    from .discovery import name_for_smiles
     rows = []
     for smi in smiles_list or []:
-        item = {"smiles": smi}
+        item = {"smiles": smi, "name": name_for_smiles(smi)}
         try:
             cs = vdw_cross_section(smi, headgroup=None)
             if cs.get("ok"):
