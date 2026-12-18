@@ -735,6 +735,36 @@ class HarnessService:
         # 4) 自由问答
         return self._run_llm_entry(question, mode=mode, llm_cfg=llm_cfg, on_event=on_event)
 
+    @staticmethod
+    def _llm_error_message(exc, cfg) -> str:
+        """把 urllib 原始报错翻译成用户可执行的下一步（桥没启/未登录/端点拒绝）。"""
+        import urllib.error as _ue
+        plugin = str((cfg or {}).get("plugin") or "")
+        base = str((cfg or {}).get("base_url") or "")
+        if isinstance(exc, _ue.HTTPError):
+            detail = ""
+            try:
+                raw = exc.read().decode("utf-8", "ignore")
+                doc = json.loads(raw)
+                detail = str(((doc.get("error") or {}).get("message")) or doc.get("message") or raw)[:400]
+            except Exception:  # noqa: BLE001
+                detail = ""
+            return f"LLM 调用失败（HTTP {exc.code}）：{detail or exc.reason or exc}"
+        if isinstance(exc, _ue.URLError):
+            reason = exc.reason
+            if isinstance(reason, ConnectionRefusedError) or "Connection refused" in str(reason) or "10061" in str(reason):
+                if plugin == "workbuddy" or "18765" in base:
+                    return ("WorkBuddy 桥未启动（127.0.0.1:18765 连接拒绝）。"
+                            "请先运行：python scripts/workbuddy_bridge.py，再在顶栏选 WorkBuddy 插件重试。")
+                if "qdagent-trae-bridge" in base or plugin == "trae-dsh":
+                    return ("Trae 桥连接拒绝：DSH 可能未启动（桥挂在 DSH 的 Web 服务上）。"
+                            "请先启动 DSH 后重试。")
+                return f"模型端点连接拒绝（{base}）：请确认对应桥接/服务已启动后重试。"
+            if "timed out" in str(reason).lower() or isinstance(reason, TimeoutError):
+                return f"模型端点请求超时（{base}）：桥或上游繁忙，可稍后重试；长对话可点停止后重发。"
+            return f"LLM 调用失败: {type(exc).__name__}: {exc}"
+        return f"LLM 调用失败: {type(exc).__name__}: {exc}"
+
     def _run_llm_entry(self, question, mode="llm", llm_cfg=None, on_event=None):
         events = []
         t0 = time.time()
@@ -752,7 +782,7 @@ class HarnessService:
         try:
             return self._run_llm(q, cfg, events, t0, on_event=on_event)
         except Exception as exc:  # noqa: BLE001
-            msg = f"LLM 调用失败: {type(exc).__name__}: {exc}"
+            msg = self._llm_error_message(exc, cfg)
             self._emit(events, "error", on_event=on_event, message=msg)
             self._emit(events, "turn_end", on_event=on_event, reason="error", mode="llm")
             return {"answer": "", "tool_results": [], "events": events, "mode": "llm",

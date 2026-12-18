@@ -93,3 +93,23 @@ def test_models_endpoint(bridge_server):
     status, doc = _req(port, "/v1/models")
     assert status == 200 and doc["object"] == "list"
     assert any(m["id"] == "deepseek-v4-flash" for m in doc["data"])
+
+
+def test_llm_error_message_translations():
+    import io
+    import urllib.error
+
+    from cdse_harness.service import HarnessService
+
+    # 桥没启动 → 给启动命令，不再露原始 URLError
+    refused = urllib.error.URLError(ConnectionRefusedError(10061, "actively refused"))
+    msg = HarnessService._llm_error_message(refused, {"plugin": "workbuddy", "base_url": "http://127.0.0.1:18765/v1"})
+    assert "scripts/workbuddy_bridge.py" in msg and "10061" not in msg
+    msg2 = HarnessService._llm_error_message(refused, {"plugin": "trae-dsh", "base_url": "http://127.0.0.1:56816/plugins/qdagent-trae-bridge/v2/v1"})
+    assert "DSH" in msg2
+
+    # 上游 401 → 透传桥的登录指引正文
+    body = json.dumps({"error": {"message": "WorkBuddy CLI 未登录，请先 /login"}}).encode()
+    http_err = urllib.error.HTTPError("http://127.0.0.1:18765/v1/chat/completions", 401, "Unauthorized", {}, io.BytesIO(body))
+    msg3 = HarnessService._llm_error_message(http_err, {"plugin": "workbuddy", "base_url": "http://127.0.0.1:18765/v1"})
+    assert "401" in msg3 and "/login" in msg3
