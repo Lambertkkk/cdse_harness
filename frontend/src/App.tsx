@@ -664,7 +664,7 @@ export function App() {
                     }
                   }}
                   placeholder="输入问题，例如：分析油酸对 COC 的相容性"
-                  className="field-sizing-content min-h-[44px] max-h-40 flex-1 resize-none bg-transparent px-2 py-2 text-[13.5px] leading-[1.5] outline-none placeholder:text-[var(--color-ink-3)]" />
+                  className="field-sizing-content min-h-[36px] max-h-40 flex-1 resize-none bg-transparent px-2 py-2 text-[13.5px] leading-[1.5] outline-none placeholder:text-[var(--color-ink-3)]" />
                 {busy ? (
                   <Button variant="primary" size="icon" className="h-9 w-9 shrink-0 rounded-[10px]" onClick={stopAsk} aria-label="停止生成" title="停止生成（Enter 可排队下一问）">
                     <Square size={13} fill="currentColor" />
