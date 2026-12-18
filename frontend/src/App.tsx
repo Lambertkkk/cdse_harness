@@ -3,7 +3,7 @@ import {
   Atom, BookOpen, FlaskConical, FolderOpen, Gauge, Hexagon, Layers,
   MessageSquarePlus, Plug, Search, Settings2, Sparkles, Thermometer, Upload, X, ChevronDown,
   CircleDot, Network, FileText, BarChart3, Loader2, ArrowUp, ArrowDown, PanelRight, PanelLeft, GripVertical, Paperclip,
-  Square,
+  Square, Trash2,
 } from "lucide-react";
 import { api } from "./lib/api";
 import { KbPanel } from "./components/KbPanel";
@@ -15,6 +15,11 @@ import { Input } from "./components/ui/Input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./components/ui/Select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "./components/ui/Tabs";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "./components/ui/DropdownMenu";
+import { Dialog, DialogContent } from "./components/ui/Dialog";
+import {
+  CUSTOM_MODEL_VALUE, customStorageKey, mergeModelRows, parseCustomModels,
+  removeCustom, serializeCustomModels, upsertCustom, type CustomModel,
+} from "./lib/customModels";
 import { PlotsPanel } from "./components/PlotsPanel";
 import { CatalogPanel } from "./components/CatalogPanel";
 import { AnalysisPanel } from "./components/AnalysisPanel";
@@ -168,21 +173,53 @@ export function App() {
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // load model list whenever the plugin changes; persist picked model
+  const [customModels, setCustomModels] = useState<CustomModel[]>([]);
+  const [customOpen, setCustomOpen] = useState(false);
+  const [customId, setCustomId] = useState("");
+  const [customName, setCustomName] = useState("");
   useEffect(() => {
     if (!plugin) return;
     setModelsBusy(true);
+    const customs = parseCustomModels(localStorage.getItem(customStorageKey(plugin)));
+    setCustomModels(customs);
     api.models(plugin).then((r) => {
-      const rows: any[] = r.models || [];
+      const rows: any[] = mergeModelRows(r.models || [], customs);
       setModels(rows);
       const saved = localStorage.getItem("cdse:model");
       const pick = rows.find((m: any) => m.id === saved)?.id || r.defaultModel || rows[0]?.id || "";
       if (pick) setModel(pick);
-    }).catch((e) => { setModels([]); showToast(`模型列表读取失败：${String(e?.message || e)}`, "error"); }).finally(() => setModelsBusy(false));
+    }).catch((e) => { setModels(customs); showToast(`模型列表读取失败：${String(e?.message || e)}`, "error"); }).finally(() => setModelsBusy(false));
   }, [plugin]);
 
   const chooseModel = (id: string) => {
+    if (id === CUSTOM_MODEL_VALUE) { setCustomOpen(true); return; }
     setModel(id);
     localStorage.setItem("cdse:model", id);
+  };
+
+  const saveCustomModel = () => {
+    const id = customId.trim();
+    if (!id) return;
+    const next = upsertCustom(customModels, id, customName);
+    setCustomModels(next);
+    localStorage.setItem(customStorageKey(plugin), serializeCustomModels(next));
+    setModels((prev) => mergeModelRows(prev, [{ id, name: customName.trim() || id }]));
+    setModel(id);
+    localStorage.setItem("cdse:model", id);
+    setCustomId(""); setCustomName(""); setCustomOpen(false);
+    showToast(`已添加自定义模型：${id}`, "success");
+  };
+
+  const deleteCustomModel = (id: string) => {
+    const next = removeCustom(customModels, id);
+    setCustomModels(next);
+    localStorage.setItem(customStorageKey(plugin), serializeCustomModels(next));
+    setModels((prev) => prev.filter((m) => m.id !== id));
+    if (model === id) {
+      const fallback = models.find((m) => m.id !== id)?.id || "";
+      setModel(fallback);
+      if (fallback) localStorage.setItem("cdse:model", fallback);
+    }
   };
 
   useEffect(() => {
@@ -506,7 +543,7 @@ export function App() {
             </Select>
           </Tip>
           )}
-          <Tip label="切换模型（与 DSH 同一 Trae 渠道）">
+          <Tip label="切换模型（Trae/WorkBuddy 均可自定义添加模型 ID）">
             <Select value={model} onValueChange={chooseModel}>
               <SelectTrigger className="max-w-[250px] font-medium text-[var(--color-ink)]">
                 <SelectValue placeholder={modelsBusy ? "加载模型…" : "无可用模型"} />
@@ -516,6 +553,7 @@ export function App() {
                 {models.map((m) => (
                   <SelectItem key={m.id} value={m.id}>{m.name || m.id}</SelectItem>
                 ))}
+                <SelectItem value={CUSTOM_MODEL_VALUE} className="text-[var(--color-ink-2)]">＋ 自定义模型…</SelectItem>
               </SelectContent>
             </Select>
           </Tip>
@@ -784,6 +822,38 @@ export function App() {
         </aside>
         )}
       </div>
+      <Dialog open={customOpen} onOpenChange={setCustomOpen}>
+        <DialogContent title="自定义模型" description="填写精确的模型 ID 后保存到本机（按当前插件分开存放），并立即出现在模型下拉中；不会修改插件清单文件。">
+          <div className="space-y-3">
+            <label className="block">
+              <span className="mb-1 block text-[11.5px] font-medium text-[var(--color-ink-2)]">模型 ID（精确，如 deepseek-v4-pro）</span>
+              <Input value={customId} onChange={(e) => setCustomId(e.target.value)} placeholder="模型 ID" aria-label="自定义模型 ID" />
+            </label>
+            <label className="block">
+              <span className="mb-1 block text-[11.5px] font-medium text-[var(--color-ink-2)]">显示名称（可选）</span>
+              <Input value={customName} onChange={(e) => setCustomName(e.target.value)} placeholder="留空则显示 ID 本身" aria-label="自定义模型显示名称" />
+            </label>
+            <div className="flex justify-end gap-2">
+              <Button variant="secondary" size="md" onClick={() => setCustomOpen(false)}>取消</Button>
+              <Button variant="primary" size="md" onClick={saveCustomModel} disabled={!customId.trim()}>添加并选中</Button>
+            </div>
+            {customModels.length > 0 && (
+              <div className="border-t border-[var(--color-line)] pt-3">
+                <div className="mb-1.5 text-[11.5px] font-medium text-[var(--color-ink-2)]">已保存的自定义模型（当前插件）</div>
+                <div className="space-y-1">
+                  {customModels.map((c) => (
+                    <div key={c.id} className="flex items-center gap-2 rounded-[8px] border border-[var(--color-line)] px-2.5 py-1.5 text-[12px]">
+                      <span className="min-w-0 flex-1 truncate font-medium text-[var(--color-ink)]">{c.name}</span>
+                      <span className="mono min-w-0 flex-1 truncate text-right text-[11px] text-[var(--color-ink-3)]" title={c.id}>{c.id}</span>
+                      <Button variant="danger" size="icon-sm" onClick={() => deleteCustomModel(c.id)} aria-label={`删除自定义模型 ${c.id}`} title="删除"><Trash2 size={12} /></Button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        </DialogContent>
+      </Dialog>
       <Toaster />
     </div>
     </TooltipProvider>

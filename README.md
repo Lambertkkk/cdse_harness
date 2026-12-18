@@ -105,7 +105,7 @@ npx tsc --noEmit && npx vite build
 
 ### WorkBuddy 积分插件（本地桥）
 
-DSH 的 `dsh-connect-workbuddy` 在宿主进程内直调 WorkBuddy 云端并起随机端口 shim（密钥不外泄，外部不可直连）；本项目的等价实现是独立本地桥 `scripts/workbuddy_bridge.py`：以 OpenAI 兼容端点（`GET /v1/models`、`POST /v1/chat/completions`，默认 `127.0.0.1:18765`）驱动 WorkBuddy CLI 无头模式（`-p`，用登录积分作答），模型列表读取安装目录 `product.json`（58 个）。步骤：
+DSH 的 `dsh-connect-workbuddy` 在宿主进程内直调 WorkBuddy 云端并起随机端口 shim（密钥不外泄，外部不可直连）；本项目的等价实现是独立本地桥 `scripts/workbuddy_bridge.py`：以 OpenAI 兼容端点（`GET /v1/models`、`POST /v1/chat/completions`，默认 `127.0.0.1:18765`）驱动 WorkBuddy CLI 无头模式（`-p`，用登录积分作答），模型列表读取安装目录 `product.json`（58 个中过滤图像/视频类后 52 个对话模型）。步骤：
 
 1. 一次登录：`python scripts/workbuddy_bridge.py --check` 查看自动发现的 node/CLI 路径；运行打印出的 CLI 命令进入交互界面输入 `/login`（CLI 登录与桌面端登录是两套凭据，积分同一账户）。
 2. 启动桥：`python scripts/workbuddy_bridge.py`（token 自动写入 `~/.cdse-harness/workbuddy-bridge-token`，与 `.harness/plugins/workbuddy/plugin.json` 一致；可用 `WB_NODE`/`WB_CLI`/`WB_BRIDGE_PORT` 覆盖发现结果）。

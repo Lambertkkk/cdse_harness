@@ -8,14 +8,219 @@
     "baseURL": "http://127.0.0.1:18765/v1",
     "defaultModel": "deepseek-v4-flash",
     "keyEnv": "WORKBUDDY_BRIDGE_TOKEN",
-    "auth": { "file": "~/.cdse-harness/workbuddy-bridge-token", "format": "raw" },
+    "auth": {
+      "file": "~/.cdse-harness/workbuddy-bridge-token",
+      "format": "raw"
+    },
     "models": [
-      { "id": "deepseek-v4-flash", "label": "Deepseek-V4-Flash" },
-      { "id": "deepseek-v4-pro", "label": "Deepseek-V4-Pro" },
-      { "id": "glm-5.3", "label": "GLM-5.3" },
-      { "id": "kimi-k3-2", "label": "Kimi-K3" },
-      { "id": "minimax-m2.7", "label": "MiniMax-M2.7" },
-      { "id": "default", "label": "Default" }
+      {
+        "id": "default",
+        "label": "Default"
+      },
+      {
+        "id": "deepseek-v4-pro",
+        "label": "Deepseek-V4-Pro"
+      },
+      {
+        "id": "deepseek-v4-flash",
+        "label": "Deepseek-V4-Flash"
+      },
+      {
+        "id": "deepseek-v4.1-flash",
+        "label": "Deepseek-V4.1-Flash"
+      },
+      {
+        "id": "deepseek-v3-2-volc",
+        "label": "DeepSeek-V3.2"
+      },
+      {
+        "id": "minimax-m2.5",
+        "label": "MiniMax-M2.5"
+      },
+      {
+        "id": "minimax-m2.7",
+        "label": "MiniMax-M2.7"
+      },
+      {
+        "id": "minimax-m3-pay",
+        "label": "MiniMax-M3"
+      },
+      {
+        "id": "glm-5.3",
+        "label": "GLM-5.3"
+      },
+      {
+        "id": "glm-5.3-flash",
+        "label": "GLM-5.3-Flash"
+      },
+      {
+        "id": "glm-5.3-flashx",
+        "label": "GLM-5.3-FlashX"
+      },
+      {
+        "id": "glm-5.2",
+        "label": "GLM-5.2"
+      },
+      {
+        "id": "glm-5.1",
+        "label": "GLM-5.1"
+      },
+      {
+        "id": "glm-5.0",
+        "label": "GLM-5.0"
+      },
+      {
+        "id": "glm-5.0-turbo",
+        "label": "GLM-5.0-Turbo"
+      },
+      {
+        "id": "glm-5v-turbo",
+        "label": "GLM-5v-Turbo"
+      },
+      {
+        "id": "glm-4.7",
+        "label": "GLM-4.7"
+      },
+      {
+        "id": "glm-4.6",
+        "label": "GLM-4.6"
+      },
+      {
+        "id": "glm-4.6v",
+        "label": "GLM-4.6V"
+      },
+      {
+        "id": "kimi-k3-2",
+        "label": "Kimi-K3"
+      },
+      {
+        "id": "kimi-k2.8-preview",
+        "label": "Kimi-K2.8-Preview"
+      },
+      {
+        "id": "kimi-k2.7",
+        "label": "Kimi-K2.7-Code"
+      },
+      {
+        "id": "kimi-k2.6",
+        "label": "Kimi-K2.6"
+      },
+      {
+        "id": "kimi-k2.5",
+        "label": "Kimi-K2.5"
+      },
+      {
+        "id": "kimi-k2-thinking",
+        "label": "Kimi-K2-Thinking"
+      },
+      {
+        "id": "hy3",
+        "label": "Hy3"
+      },
+      {
+        "id": "hy3-x",
+        "label": "Hy3"
+      },
+      {
+        "id": "hy4-preview",
+        "label": "Hy4 preview"
+      },
+      {
+        "id": "hy4-preview-x",
+        "label": "Hy4 preview"
+      },
+      {
+        "id": "hunyuan-chat",
+        "label": "Hunyuan-Turbos"
+      },
+      {
+        "id": "hy3-preview",
+        "label": "Hy3 preview"
+      },
+      {
+        "id": "hunyuan-2.0-thinking",
+        "label": "Hunyuan-2.0-Thinking"
+      },
+      {
+        "id": "auto",
+        "label": "Auto"
+      },
+      {
+        "id": "deepseek-v3-1-volc",
+        "label": "DeepSeek-V3-1-Terminus"
+      },
+      {
+        "id": "deepseek-v3-1-lkeap",
+        "label": "DeepSeek-V3-1"
+      },
+      {
+        "id": "deepseek-v3-1",
+        "label": "DeepSeek-V3.1"
+      },
+      {
+        "id": "deepseek-v3-0324-lkeap",
+        "label": "DeepSeek-V3-0324"
+      },
+      {
+        "id": "deepseek-r1-0528-lkeap",
+        "label": "DeepSeek-R1-0528"
+      },
+      {
+        "id": "kimi-k2-instruct-taiji",
+        "label": "Kimi-K2"
+      },
+      {
+        "id": "completion-gf",
+        "label": "completion-gf"
+      },
+      {
+        "id": "default-1.1",
+        "label": "Claude-3.7-Sonnet"
+      },
+      {
+        "id": "hunyuan-3b",
+        "label": "hunyuan-3b"
+      },
+      {
+        "id": "hunyuan-7b-dense",
+        "label": "hunyuan-7b"
+      },
+      {
+        "id": "codewise-completions",
+        "label": "codewise-completions"
+      },
+      {
+        "id": "codewise-rewrite",
+        "label": "codewise-rewrite"
+      },
+      {
+        "id": "codewise-nes-a4-027-aide",
+        "label": "codewise-nes-a4-027-aide"
+      },
+      {
+        "id": "codewise-jump",
+        "label": "codewise-jump"
+      },
+      {
+        "id": "deepseek-r1-0528",
+        "label": "deepseek-r1"
+      },
+      {
+        "id": "deepseek-v3-0324-taco-completion",
+        "label": "deepseek-v3-0324"
+      },
+      {
+        "id": "deepseek-v3-0324",
+        "label": "deepseek-v3"
+      },
+      {
+        "id": "default-1.2",
+        "label": "Claude-4.0-Sonnet"
+      },
+      {
+        "id": "hunyuan-2.0-instruct",
+        "label": "Hunyuan-2.0-Instruct"
+      }
     ]
   }
 }

@@ -111,8 +111,13 @@ def list_models(lite: pathlib.Path | None = None) -> list[dict]:
             doc = json.loads(prod.read_text(encoding="utf-8"))
             rows = []
             for m in doc.get("models") or []:
-                if isinstance(m, dict) and m.get("id"):
-                    rows.append({"id": str(m["id"]), "name": str(m.get("name") or m["id"])})
+                if not isinstance(m, dict) or not m.get("id"):
+                    continue
+                mid = str(m["id"])
+                # 图像/视频与不支持工具调用的补全类模型不能当对话模型选，列表里滤掉
+                if "image" in mid or mid.startswith("kling") or m.get("supportsToolCall") is False:
+                    continue
+                rows.append({"id": mid, "name": str(m.get("name") or mid)})
             if rows:
                 return rows
         except Exception:
