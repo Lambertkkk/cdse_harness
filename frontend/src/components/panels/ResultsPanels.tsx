@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { api } from "../../lib/api";
-import { Layers, BookOpen } from "lucide-react";
+import { Layers, BookOpen, ChevronRight } from "lucide-react";
 import type { PanelId, ToolRun, Turn } from "../../lib/types";
 import { Empty, SourceChip, plotDownloads } from "../shared";
 import { Button } from "../ui/Button";
@@ -40,14 +40,15 @@ function QuickLinks({ onOpenPanel }: { onOpenPanel?: (p: PanelId) => void }) {
   if (!onOpenPanel) return null;
   const items: [PanelId, string][] = [["plots", "看图表"], ["catalog", "看样品库四个数字"], ["kb", "查知识库/本地论文"], ["elements", "元素周期表"]];
   return (
-    <div className="flex flex-wrap justify-center gap-1.5 px-4">
-      {items.map(([id, label]) => (
-        <Button key={id} variant="secondary" size="sm" className="rounded-full"
-          onClick={() => onOpenPanel(id)}>
-          {label}
-        </Button>
+    <nav className="mx-auto w-full max-w-[260px] overflow-hidden rounded-[8px] border border-[var(--color-line)] bg-white" aria-label="快捷入口">
+      {items.map(([id, label], i) => (
+        <button key={id} type="button" onClick={() => onOpenPanel(id)}
+          className={`flex w-full items-center justify-between px-3 py-2 text-left text-[12.5px] text-[var(--color-ink-2)] transition-colors hover:bg-[var(--color-rail)] hover:text-[var(--color-ink)] ${i > 0 ? "border-t border-[var(--color-line)]" : ""}`}>
+          <span>{label}</span>
+          <ChevronRight size={12} className="shrink-0 text-[var(--color-ink-3)]" />
+        </button>
       ))}
-    </div>
+    </nav>
   );
 }
 
