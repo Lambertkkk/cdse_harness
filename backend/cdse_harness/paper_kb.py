@@ -172,6 +172,24 @@ def _to_year(v):
         return None
 
 
+_REF_HEADING = re.compile(r"(?im)^\s*(references|bibliography|参考文献)\s*[:：]?\s*$")
+
+
+def _before_references(text: str) -> str:
+    """截掉页内 References 段之后的内容再切片：参考文献条目不是论据，入库只会稀释检索。"""
+    m = _REF_HEADING.search(text or "")
+    if m and m.start() > 200:
+        return text[:m.start()]
+    return text or ""
+
+
+def _is_reference_chunk(text: str) -> bool:
+    head = (text or "")[:400]
+    if _REF_HEADING.search(head):
+        return True
+    return head.lstrip().lower().startswith(("references", "bibliography"))
+
+
 def _guess_title(path: pathlib.Path) -> str:
     stem = re.sub(r"^\d{4}-\d{2}-\d{2}_", "", path.stem)
     return stem.replace("_", " ").strip() or path.stem
@@ -239,7 +257,7 @@ def import_papers(root=None, limit=None, db_path=None, on_progress=None):
                 if all_text_len >= 500:
                     rows = []
                     for p in pages:
-                        for piece in chunk_text(p.get("text") or ""):
+                        for piece in chunk_text(_before_references(p.get("text") or "")):
                             cid = f"{sha[:16]}:p{p['page']}:c{chunks_idx}"
                             rows.append((cid, sha, p["page"], chunks_idx, piece))
                             chunks_idx += 1
@@ -279,18 +297,17 @@ def stats_count(db_path=None):
 
 
 # ---------------- 检索 / 列表 / 删除 ----------------
-def search(query, limit=8, db_path=None):
+def _fetch_rows(query, limit, db_path=None):
     p = pathlib.Path(db_path) if db_path else DB_PATH
     if not p.exists():
         return []
     match = build_fts_query(query)
     if not match:
         return []
-    from .kb import _snippet, tokenize
     con = _connect(db_path)
     try:
         _ensure_schema(con)
-        rows = con.execute(
+        return con.execute(
             "SELECT c.chunk_id, c.page, c.text, pa.title, pa.doi, pa.year, pa.venue, pa.path, "
             "bm25(chunks_fts) AS score FROM chunks_fts "
             "JOIN chunks c ON c.chunk_id = chunks_fts.chunk_id "
@@ -301,14 +318,82 @@ def search(query, limit=8, db_path=None):
         return []
     finally:
         con.close()
+
+
+def search(query, limit=8, db_path=None, include_text=False):
+    """FTS 检索；参考文献切片降权（排到正文切片之后）。include_text 时附全文（供数值抽取内部用）。"""
+    from .kb import _snippet, tokenize
+    rows = _fetch_rows(query, max(int(limit) * 3, int(limit)), db_path)
+    if not rows:
+        return []
+    # 参考文献切片（存量库里可能已有）统一排后：正文优先，参考文献只在正文不足时补位
+    rows = sorted(rows, key=lambda r: (1 if _is_reference_chunk(r[2]) else 0,))
     q_toks = tokenize(query)
     out = []
     for cid, page, text, title, doi, year, venue, path, score in rows:
-        out.append({"id": f"paper:{cid}", "title": f"{title} (p.{page})",
-                    "snippet": _snippet(text, q_toks), "source": path,
-                    "source_type": "local_paper", "doi": doi or "", "year": year or "",
-                    "venue": venue or "", "page": page, "score": round(-float(score or 0), 3)})
-    return out
+        item = {"id": f"paper:{cid}", "title": f"{title} (p.{page})",
+                "snippet": _snippet(text, q_toks), "source": path,
+                "source_type": "local_paper", "doi": doi or "", "year": year or "",
+                "venue": venue or "", "page": page, "score": round(-float(score or 0), 3)}
+        if include_text:
+            item["text"] = text
+        out.append(item)
+    return out[:int(limit)]
+
+
+# ---------------- 按需数值抽取（点名体系后现查现抽，带页码定位） ----------------
+_VALUE_PATTERNS: dict[str, list[tuple[str, str]]] = {
+    "plqy": [(r"(?:quantum yield|plqy|photoluminescence quantum efficiency)[^.\n]{0,60}?(\d+(?:\.\d+)?)\s*%", "%"),
+             (r"(\d+(?:\.\d+)?)\s*%[^.\n]{0,40}?(?:quantum yield|plqy)", "%")],
+    "retention": [(r"(?:retention|retained|remaining)[^.\n]{0,60}?(\d+(?:\.\d+)?)\s*%", "%"),
+                  (r"(\d+(?:\.\d+)?)\s*%[^.\n]{0,40}?(?:retention|retained)", "%")],
+    "peak": [(r"(?:emission peak|peak wavelength|emission maximum|photoluminescence peak)[^.\n]{0,60}?(\d{3}(?:\.\d+)?)\s*nm", "nm"),
+             (r"(\d{3}(?:\.\d+)?)\s*nm[^.\n]{0,40}?(?:emission|peak wavelength)", "nm")],
+    "fwhm": [(r"(?:fwhm|full width at half.maximum)[^.\n]{0,60}?(\d+(?:\.\d+)?)\s*nm", "nm"),
+             (r"(\d+(?:\.\d+)?)\s*nm[^.\n]{0,40}?(?:fwhm|full width)", "nm")],
+}
+
+
+def extract_values(query, metric=None, limit=20, db_path=None):
+    """从全文切片里按需抽取报告数值（PLQY/保持率/峰位/FWHM），每条带页码与原文句。
+
+    只做「检索 + 正则定位」，数值为原文报告值（kind=reported），不跨论文拼接、不做换算。
+    """
+    wanted = [metric] if metric in _VALUE_PATTERNS else list(_VALUE_PATTERNS)
+    hits = search(query, limit=40, db_path=db_path, include_text=True)
+    records, seen = [], set()
+    for hit in hits:
+        text = hit.get("text") or ""
+        if _is_reference_chunk(text):
+            continue
+        sentences = [s.strip() for s in re.split(r"(?<=[.!?。])\s+|\n+", text) if s.strip()]
+        title = re.sub(r"\s*\(p\.\d+\)\s*$", "", hit.get("title") or "")
+        for sent in sentences:
+            low = sent.lower()
+            for mname in wanted:
+                for pat, unit in _VALUE_PATTERNS[mname]:
+                    m = re.search(pat, low)
+                    if not m:
+                        continue
+                    value = float(m.group(1))
+                    key = (hit.get("doi") or title, mname, value, sent[:60])
+                    if key in seen:
+                        continue
+                    seen.add(key)
+                    records.append({
+                        "metric": mname, "value": value, "unit": unit,
+                        "title": title, "doi": hit.get("doi") or "", "year": hit.get("year") or "",
+                        "page": hit.get("page"), "snippet": sent[:220],
+                        "kind": "reported", "source_type": "literature_extraction",
+                    })
+                    break
+            if len(records) >= int(limit):
+                break
+        if len(records) >= int(limit):
+            break
+    return {"ok": True, "query": query, "metric": metric, "n": len(records), "records": records,
+            "source_type": "literature_extraction",
+            "note": "数值为原文报告值（reported），须回原文页码核对；不跨论文拼接计算。"}
 
 
 def list_papers(query="", limit=100, offset=0, db_path=None):

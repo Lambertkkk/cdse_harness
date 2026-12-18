@@ -213,6 +213,12 @@ class HarnessService:
                   lambda query, limit=6: self._kb_search(query, limit=limit),
                   {"type": "object", "properties": {"query": {"type": "string"}, "limit": {"type": "integer", "default": 6}},
                    "required": ["query"]}, source_types=("curated_knowledge", "literature_evidence", "user_note", "local_paper"))
+        r.register("literature_values", "按需数值抽取：从本地论文全文中按查询抽取带页码定位的报告数值（PLQY/保持率/峰位/FWHM），每条含原文句与 DOI。用于多篇论文数值横比时取数，禁止自己从片段拼数或跨论文拼接保持率。",
+                  lambda query, metric=None, limit=20: paper_kb.extract_values(query, metric=metric, limit=limit),
+                  {"type": "object", "properties": {"query": {"type": "string"},
+                                                     "metric": {"type": "string", "enum": ["plqy", "retention", "peak", "fwhm"]},
+                                                     "limit": {"type": "integer", "default": 20}},
+                   "required": ["query"]}, source_types=("literature_extraction",))
         r.register("kb_add_note", "向知识库添加一条笔记（持久化到 data/kb_extra.jsonl）。",
                   lambda title, text, tags=None, doi="": self.kb().add_note(title, text, tags=tags or [], doi=doi),
                   {"type": "object", "properties": {"title": {"type": "string"}, "text": {"type": "string"},
@@ -1096,6 +1102,15 @@ class HarnessService:
                 lines.append(f"- {f['name']}（{round(f['size'] / 1024)} KB）")
             lines.append(res.get("note", ""))
             return "\n".join(lines)
+        if tool == "literature_values":
+            metric_zh = {"plqy": "PLQY", "retention": "保持率", "peak": "峰位", "fwhm": "FWHM"}
+            lines = [f"【论文数值抽取】查询「{res.get('query')}」命中报告值 {res.get('n')} 条（原文报告值，须回页码核对）："]
+            for x in (res.get("records") or [])[:12]:
+                doi = f" DOI {x['doi']}" if x.get("doi") else ""
+                lines.append(f"- {metric_zh.get(x.get('metric') or '', x.get('metric'))} {x.get('value')}{x.get('unit')} · "
+                             f"{str(x.get('title') or '')[:60]} p.{x.get('page')}{doi}")
+            lines.append(res.get("note", ""))
+            return "\n".join(lines)
         if tool == "data_describe":
             lines = [f"【数据结构】{res.get('path')}：{res.get('n_rows')} 行 / {len(res.get('columns') or [])} 列",
                      f"- 数值列：{', '.join(res.get('numeric_columns') or [])}",
@@ -1409,7 +1424,9 @@ class HarnessService:
             "缺滤色片拒做整机色域；保持率 >100% 先提示复核原液测量，不直接当超常发挥；"
             "工具返回未注册字段或调用未注册工具时拒绝并说明，不强行执行（手册 §15）。\n"
             "18) 调用工具前先在回复文本里写一句意图（如「先查配体交换的本地论文确认头基」），不要只发工具调用没有文字——"
-            "用户需要看到你的查询与推理过程（中间文本会原样呈现给用户）。"
+            "用户需要看到你的查询与推理过程（中间文本会原样呈现给用户）。\n"
+            "19) 多篇论文数值横比（PLQY/保持率/峰位/FWHM）必须调用 literature_values 按需抽取带页码的报告值再整理成表，"
+            "并注明每条的 DOI 与页码；找不到同口径记录就明说缺失，禁止跨论文拼接保持率或编造数值。"
         )
 
     # ---------------- status ----------
@@ -1457,6 +1474,8 @@ def _short_summary(name, result):
             return f"diameter {result.get('diameter_nm')} nm"
         if name in ("literature_extract",):
             return f"confidence {result.get('confidence')}"
+        if name == "literature_values":
+            return f"reported values={result.get('n')}"
         if name in ("model_train", "model_auto"):
             m = (result.get("metrics") or {}).get("cv") or (result.get("metrics") or {}).get("holdout") or {}
             return f"id={result.get('model_id') or result.get('best_model_id')} rmse={m.get('rmse')}"

@@ -16,7 +16,8 @@
   + 用户笔记 / PDF 抽取切片（`data/kb_extra.jsonl`，持久化）。
 - **本地论文全文库**（`paper_kb.py`，SQLite FTS5）：本地下载的近千篇量子点论文（`D:\CdSe\CdSe文献2016-2026\文献PDF_2016-2026_OA`，947 篇）逐篇抽文本切片入库（`data/paper_kb.sqlite3`，不进仓库），按 sha256 去重、断点续跑（重跑只补缺）、元数据（题名/DOI/年份/期刊）取自 catalog 题录与下载日志；中文查询走「逐字空格化+双字短语」、英文词前缀，OR 召回 + FTS5 bm25 排序。扫描版无文本层计为 `no_text` 跳过。全量导入约 6–8 分钟：右栏「知识库」页点「开始导入」看进度，或命令行 `python scripts/import_paper_kb.py [--limit N] [--root 目录]`。
 - 手册取舍与交互规格：见 `docs/manual-v2-analysis.md`（哪些章节进产品、哪些延后、验收口径与失效保护）。任务流程只为必填缺项追问一次，可选信息不再打断、直接在实验单标注缺省；验收门槛单一来源在 `thresholds.py`。
-- 对话自动 RAG：每次提问合并检索（BM25 摘要层 + 本地论文全文层用 RRF 融合排序，同篇最多 2 切片、标题归一化去重，`service._kb_search`；中文提问自动扩展英文同义词如 油酸→oleic/OA，BM25 走倒排索引候选）top 片段注入系统上下文，响应带 `kb_hits` 并在界面显示来源类型/DOI；模型也会按需调用 `kb_search`。知识库页检索跟随当前分类过滤来源。
+- 对话自动 RAG：每次提问合并检索（BM25 摘要层 + 本地论文全文层用 RRF 融合排序，同篇最多 2 切片、标题归一化去重，`service._kb_search`；中文提问自动扩展英文同义词如 油酸→oleic/OA，BM25 走倒排索引候选）top 片段注入系统上下文，响应带 `kb_hits` 并在界面显示来源类型/DOI；模型也会按需调用 `kb_search`。知识库页检索跟随当前分类过滤来源。切片时截断页内 References 段、检索时参考文献切片降权。
+- **按需数值抽取**（`paper_kb.extract_values`，工具名 `literature_values`）：点名体系后从全文切片里抽 PLQY/保持率/峰位/FWHM 的报告值，每条带页码、DOI 与原文句（`kind=reported`），用于多篇横比取数；不做跨论文拼接计算。
 - 右栏「知识库」页：分类浏览（全部/精选知识/我的笔记/本地论文/文献·PDF）、中英混合检索、新增笔记、**编辑/删除/重建索引**、按 PDF 文件名批量删除切片、本地论文导入进度与删除、语料构成统计。
 - 可管理范围：`user_note` 与 PDF 切片可改可删；`curated_knowledge` 可改不可删（修改以覆盖形式持久化到 `data/kb_extra.jsonl`，启动时优先于内置条目）；宽层语料 `literature_evidence`（非 PDF 切片）只读；本地论文以篇为单位可删（删该篇全部切片与全文索引）。
 - 接口：`GET /api/kb/list`、`POST /api/kb/update`、`POST /api/kb/delete`、`POST /api/kb/delete_pdf`、`POST /api/kb/reindex`、`POST /api/kb/add_note`、`GET /api/kb/search`（合并检索）、`GET /api/kb/papers/list`、`POST /api/kb/papers/search`、`POST /api/kb/papers/delete`、`POST /api/kb/import_library`、`GET /api/kb/import_status`。

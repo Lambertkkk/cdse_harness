@@ -321,6 +321,65 @@ class TestRetrievalImprovements(unittest.TestCase):
         self.assertEqual(ids[:3], ["bm1", "pk1", "bm2"])
 
 
+class TestPaperValuesAndRefs(unittest.TestCase):
+    """按需数值抽取 + 参考文献降权（临时全文库，不依赖本机 941 篇库）。"""
+
+    def _make_db(self, td):
+        import tempfile  # noqa: F401  (td 由调用方传入)
+        from unittest import mock as _mock
+        from cdse_harness import paper_kb
+        root = pathlib.Path(td)
+        (root / "a.pdf").write_bytes(b"%PDF-fake-values")
+        pages = [
+            {"page": 1, "text": ("The CdSe/ZnS quantum dots showed a photoluminescence quantum yield of 92%. "
+                                 "The film retention reached 96.5% after ligand exchange. "
+                                 "Emission peak wavelength was 530 nm with FWHM of 24 nm. " * 4)},
+            {"page": 2, "text": ("References\n"
+                                 "1. Quantum yield ligand exchange CdSe quantum dots study. J. Phys. Chem. 2020.\n"
+                                 "2. Quantum yield ligand exchange retention film quantum dots. 2021.\n" * 3)},
+        ]
+        db = root / "pk.sqlite3"
+        with _mock.patch("cdse_harness.paper_kb.literature.pdf_text", return_value=pages):
+            paper_kb.import_papers(root=root, db_path=db)
+        return db
+
+    def test_extract_values_with_page_locators(self):
+        import tempfile
+        from cdse_harness import paper_kb
+        with tempfile.TemporaryDirectory() as td:
+            db = self._make_db(td)
+            r = paper_kb.extract_values("quantum yield ligand exchange retention", limit=10, db_path=db)
+            self.assertTrue(r["ok"])
+            by_metric = {}
+            for rec in r["records"]:
+                by_metric.setdefault(rec["metric"], rec)
+            self.assertIn("plqy", by_metric)
+            self.assertEqual(by_metric["plqy"]["value"], 92.0)
+            self.assertEqual(by_metric["plqy"]["page"], 1)
+            self.assertEqual(by_metric["plqy"]["kind"], "reported")
+            self.assertIn("retention", by_metric)
+            self.assertAlmostEqual(by_metric["retention"]["value"], 96.5)
+            self.assertIn("fwhm", by_metric)
+
+    def test_reference_chunks_ranked_last_and_not_extracted(self):
+        import tempfile
+        from cdse_harness import paper_kb
+        with tempfile.TemporaryDirectory() as td:
+            db = self._make_db(td)
+            hits = paper_kb.search("quantum yield ligand exchange", limit=5, db_path=db)
+            self.assertTrue(hits)
+            self.assertEqual(hits[0]["page"], 1)
+            r = paper_kb.extract_values("quantum yield ligand exchange", limit=10, db_path=db)
+            self.assertTrue(all(rec["page"] == 1 for rec in r["records"]))
+
+    def test_before_references_truncates(self):
+        from cdse_harness.paper_kb import _before_references
+        text = "Body text. " * 30 + "\nReferences\n1. Smith 2020 quantum yield."
+        cut = _before_references(text)
+        self.assertNotIn("Smith", cut)
+        self.assertIn("Body text", cut)
+
+
 class TestOptionalSlotDoesNotBlock(unittest.TestCase):
     def test_brus_plot_runs_without_asking_peak(self):
         from cdse_harness import tasks
