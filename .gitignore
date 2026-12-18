@@ -24,4 +24,5 @@ data/catalog.sqlite3-shm
 .pytest_cache/
 *.log
 *.tsbuildinfo
-.harness/plugins/trae-dsh/
+.harness/plugins/trae-dsh/*
+!.harness/plugins/trae-dsh/plugin.json

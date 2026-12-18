@@ -1,0 +1,178 @@
+{
+  "name": "trae-dsh",
+  "version": "0.1.0",
+  "description": "复用 DSH 的 Trae 渠道（dsh-connect-trae 插件）与 qdagent-trae-bridge 本地端点；token 只在本机服务端读取，不经过界面、不写日志。",
+  "provider": {
+    "id": "trae",
+    "label": "Trae · DSH 桥接",
+    "baseURL": "http://127.0.0.1:56816/plugins/qdagent-trae-bridge/v2/v1",
+    "defaultModel": "deepseek-v4.1-flash",
+    "keyEnv": "TRAE_BRIDGE_TOKEN",
+    "auth": {
+      "file": "~/.dsh/.qdagent-bridge-token",
+      "format": "raw"
+    },
+    "models": [
+      {
+        "id": "kimi-k2",
+        "label": "Kimi-K2-0905"
+      },
+      {
+        "id": "Doubao-Seed-Code",
+        "label": "Seed-Code"
+      },
+      {
+        "id": "Doubao-Seed-2.1-Turbo",
+        "label": "Seed-2.1-Turbo"
+      },
+      {
+        "id": "Doubao-Seed-2.0-Code",
+        "label": "Doubao-Seed-2.0-Code"
+      },
+      {
+        "id": "doubao_1_8",
+        "label": "Doubao-Seed-1.8"
+      },
+      {
+        "id": "glm-5.1",
+        "label": "GLM-5.1"
+      },
+      {
+        "id": "glm-5v-turbo",
+        "label": "GLM-5V-Turbo"
+      },
+      {
+        "id": "glm-5",
+        "label": "GLM-5"
+      },
+      {
+        "id": "DeepSeek-V4-Flash",
+        "label": "DeepSeek-V4-Flash"
+      },
+      {
+        "id": "DeepSeek-V4-Pro",
+        "label": "DeepSeek-V4-Pro"
+      },
+      {
+        "id": "minimax-m2.7",
+        "label": "MiniMax-M2.7"
+      },
+      {
+        "id": "qwen-3.6-plus",
+        "label": "Qwen3.6-Plus"
+      },
+      {
+        "id": "qwen-3.5",
+        "label": "Qwen3.5-Plus"
+      },
+      {
+        "id": "kimi-k2.6",
+        "label": "Kimi-K2.6"
+      },
+      {
+        "id": "kimi-k2.5",
+        "label": "Kimi-K2.5"
+      },
+      {
+        "id": "glm-5.4",
+        "label": "GLM-5.4"
+      },
+      {
+        "id": "glm-5.3-flash",
+        "label": "GLM-5.3-Flash"
+      },
+      {
+        "id": "glm-5.3-flashx",
+        "label": "GLM-5.3-FlashX"
+      },
+      {
+        "id": "glm-5.3",
+        "label": "GLM-5.3"
+      },
+      {
+        "id": "minimax-m4-highspeed",
+        "label": "MiniMax-M4-Highspeed"
+      },
+      {
+        "id": "minimax-m4",
+        "label": "MiniMax-M4"
+      },
+      {
+        "id": "deepseek-v4.1-flash",
+        "label": "DeepSeek-V4.1-Flash"
+      },
+      {
+        "id": "DeepSeek-V4-Pro-Official",
+        "label": "DeepSeek-V4-Pro"
+      },
+      {
+        "id": "kimi-k3.1-pro-highspeed",
+        "label": "Kimi-K3.1-Pro-Highspeed"
+      },
+      {
+        "id": "kimi-k3.1-pro",
+        "label": "Kimi-K3.1-Pro"
+      },
+      {
+        "id": "kimi-k3",
+        "label": "Kimi-K3"
+      },
+      {
+        "id": "mimo-v2.6-flash",
+        "label": "MiMo-V2.6-Flash"
+      },
+      {
+        "id": "mimo-v2.6-pro",
+        "label": "MiMo-V2.6-Pro"
+      },
+      {
+        "id": "minimax-m3.1-flash",
+        "label": "MiniMax-M3.1-Flash"
+      },
+      {
+        "id": "minimax-m3",
+        "label": "MiniMax-M3"
+      },
+      {
+        "id": "step-5-preview",
+        "label": "Step-5"
+      },
+      {
+        "id": "qwen4-max",
+        "label": "Qwen4-Max"
+      },
+      {
+        "id": "qwen3.8-max",
+        "label": "Qwen3.8-Max"
+      },
+      {
+        "id": "doubao-seed-2.2-turbo",
+        "label": "Seed-2.2-Turbo"
+      },
+      {
+        "id": "deepseek-v4.1-flash-1214",
+        "label": "DeepSeek-V4.1-Flash-1214"
+      },
+      {
+        "id": "qwen3.8-flash",
+        "label": "Qwen3.8-Flash"
+      },
+      {
+        "id": "Doubao-Seed-2.1-Pro",
+        "label": "Seed-2.1-Pro"
+      },
+      {
+        "id": "Kuka-T",
+        "label": "Coze-2.2-Turbo"
+      },
+      {
+        "id": "DeepSeek-V4-Flash-Official",
+        "label": "DeepSeek-V4-Flash"
+      },
+      {
+        "id": "glm-5.2",
+        "label": "GLM-5.2"
+      }
+    ]
+  }
+}
