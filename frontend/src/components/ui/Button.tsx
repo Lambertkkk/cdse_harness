@@ -20,8 +20,8 @@ const buttonVariants = cva(
           "border border-[var(--color-line-strong)] bg-white text-[var(--color-ink-2)] " +
           "hover:border-[var(--color-ink-3)] hover:text-[var(--color-ink)]",
         accent:
-          "border border-[var(--color-teal-line)] bg-[var(--color-teal-soft)] text-[var(--color-teal)] " +
-          "hover:border-[var(--color-teal)]",
+          "border border-[var(--color-line-strong)] bg-white text-[var(--color-ink)] " +
+          "hover:border-[var(--color-ink-3)]",
         ghost: "text-[var(--color-ink-2)] hover:bg-[#f4f4f5] hover:text-[var(--color-ink)]",
         danger: "text-[var(--color-ink-3)] hover:bg-[var(--color-danger-soft)] hover:text-[var(--color-danger)]",
       },

@@ -3,7 +3,7 @@ import {
   Atom, BookOpen, Beaker, FlaskConical, FolderOpen, Gauge, Hexagon, Layers, Library,
   MessageSquarePlus, Plug, Search, Settings2, Sparkles, Thermometer, Upload, X, ChevronDown,
   CircleDot, Network, FileText, BarChart3, Loader2, ArrowUp, ArrowDown, PanelRight, PanelLeft, GripVertical, Paperclip,
-  Square, Pencil, Pin,
+  Square,
 } from "lucide-react";
 import { api } from "./lib/api";
 import { KbPanel } from "./components/KbPanel";
@@ -458,27 +458,15 @@ export function App() {
   };
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const visibleSessions = sessions
-    .filter((s) => {
-      const meaningful = (s.turns?.length ?? 0) > 0 || (!!s.title && s.title !== "新对话");
-      if (!meaningful && s.id !== activeId) return false;
-      const q = sessionQuery.trim();
-      if (!q) return true;
-      return (s.title || "").includes(q) || s.turns.some((t) =>
-        t.question.includes(q) || (t.answer || "").includes(q) || (t.tools || []).some((x) => x.name.includes(q)));
-    })
-    .sort((a, b) => Number(b.pinned || false) - Number(a.pinned || false) || (b.at || 0) - (a.at || 0));
-
-  const renameSession = (id: string) => {
-    const s = sessions.find((x) => x.id === id);
-    const next = window.prompt("会话标题", s?.title || "");
-    if (next != null && next.trim()) {
-      setSessions((prev) => prev.map((x) => (x.id === id ? { ...x, title: next.trim() } : x)));
-    }
-  };
-  const togglePinSession = (id: string) => {
-    setSessions((prev) => prev.map((x) => (x.id === id ? { ...x, pinned: !x.pinned } : x)));
-  };
+  // 左栏恢复原本设计（2026-12-18 用户要求）：按存储顺序单行列表；仅保留不可见的搜索扩展与僵尸空会话剪除
+  const visibleSessions = sessions.filter((s) => {
+    const meaningful = (s.turns?.length ?? 0) > 0 || (!!s.title && s.title !== "新对话");
+    if (!meaningful && s.id !== activeId) return false;
+    const q = sessionQuery.trim();
+    if (!q) return true;
+    return (s.title || "").includes(q) || s.turns.some((t) =>
+      t.question.includes(q) || (t.answer || "").includes(q) || (t.tools || []).some((x) => x.name.includes(q)));
+  });
 
   const statusReady = status && !status.error;
 
@@ -613,20 +601,10 @@ export function App() {
             )}
             {visibleSessions.map((s) => (
               <div key={s.id}
-                className={`group mb-0.5 flex cursor-pointer items-center gap-1.5 rounded-[8px] px-2.5 py-[7px] text-[12.5px] transition-colors ${s.id === activeId ? "bg-[var(--color-teal-soft)] text-[var(--color-ink)]" : "text-[var(--color-ink-2)] hover:bg-[#f4f4f5]"}`}
+                className={`group mb-0.5 flex cursor-pointer items-center gap-2 rounded-[8px] px-2.5 py-[7px] text-[12.5px] transition-colors ${s.id === activeId ? "bg-[var(--color-teal-soft)] text-[var(--color-ink)]" : "text-[var(--color-ink-2)] hover:bg-[#f4f4f5]"}`}
                 onClick={() => { setActiveId(s.id); setLastTurn(s.turns[s.turns.length - 1] ?? null); }}>
-                {s.pinned && <Pin size={11} className="mt-[3px] shrink-0 self-start text-[var(--color-teal)]" aria-label="已置顶" />}
-                <span className="min-w-0 flex-1" title={s.title || "新对话"}>
-                  <span className="block truncate">{s.title || "新对话"}</span>
-                  <span className="block truncate text-[11px] text-[var(--color-ink-3)]">
-                    {(s.turns?.length ?? 0)} 轮{(s.at ? ` · ${new Date(s.at).toLocaleString("zh-CN", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" })}` : "")}
-                  </span>
-                </span>
-                <Button variant="ghost" size="icon-sm" className={s.id === activeId ? "inline-flex opacity-70 hover:opacity-100" : "hidden group-hover:inline-flex"}
-                  onClick={(e) => { e.stopPropagation(); togglePinSession(s.id); }} aria-label={s.pinned ? "取消置顶" : "置顶会话"} title={s.pinned ? "取消置顶" : "置顶"}><Pin size={11} /></Button>
-                <Button variant="ghost" size="icon-sm" className={s.id === activeId ? "inline-flex opacity-70 hover:opacity-100" : "hidden group-hover:inline-flex"}
-                  onClick={(e) => { e.stopPropagation(); renameSession(s.id); }} aria-label="重命名会话" title="重命名"><Pencil size={11} /></Button>
-                <Button variant="danger" size="icon-sm" className={s.id === activeId ? "inline-flex opacity-70 hover:opacity-100" : "hidden group-hover:inline-flex"}
+                <span className="min-w-0 flex-1 truncate" title={s.title || "新对话"}>{s.title || "新对话"}</span>
+                <Button variant="danger" size="icon-sm" className="hidden group-hover:inline-flex"
                   onClick={(e) => { e.stopPropagation(); deleteSession(s.id); }} aria-label="删除会话"><X size={12} /></Button>
               </div>
             ))}
@@ -643,7 +621,7 @@ export function App() {
               <Welcome onPick={(q) => ask(q)} disabled={busy} />
             ) : (
               <div className="mx-auto max-w-[880px] space-y-7 pb-4">
-                {(active?.turns || []).map((t) => <TurnView key={t.id} turn={t} onPick={(v) => ask(v)} onOpenPanel={openPanel} onSelect={(tt) => setLastTurn(tt)} onPickFile={handleTaskFile} selected={lastTurn?.id === t.id} />)}
+                {(active?.turns || []).map((t) => <TurnView key={t.id} turn={t} onPick={(v) => ask(v)} onOpenPanel={openPanel} onSelect={(tt) => setLastTurn(tt)} onPickFile={handleTaskFile} />)}
                 {pending && <PendingTurn text={pending.text} tools={pendingTools} think={pendingThink || undefined} />}
               </div>
             )}

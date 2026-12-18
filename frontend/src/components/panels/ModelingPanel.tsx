@@ -1,12 +1,30 @@
 import { useEffect, useState } from "react";
 import { api } from "../../lib/api";
-import { X } from "lucide-react";
+import { AlertTriangle, X } from "lucide-react";
 import { Card, Row, SourceChip } from "../shared";
 import { Button } from "../ui/Button";
 import { Input } from "../ui/Input";
 import { NativeSelect } from "../ui/NativeSelect";
 import { Progress } from "../ui/Progress";
+import { modelTypeLabel } from "../ResultCards";
 import type { Turn } from "../../lib/types";
+
+/** 面板内警告：浅底行 + 图标（替代散落的 10px 橙字） */
+function PanelWarnings({ items }: { items?: string[] }) {
+  if (!items?.length) return null;
+  return (
+    <div className="mt-2 space-y-1">
+      {items.slice(0, 3).map((w: string, i: number) => (
+        <div key={i} className="flex items-start gap-1.5 rounded-[8px] bg-[var(--color-amber-soft)] px-2 py-1.5 text-[11.5px] leading-relaxed text-[var(--color-amber)]">
+          <AlertTriangle size={12} className="mt-[1px] shrink-0" />
+          <span>{w}</span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+const LABEL_CLS = "mb-1 block text-[11.5px] font-medium text-[var(--color-ink-2)]";
 
 export function ModelingPanel({ showToast, onDone }: { showToast: (m: string) => void; onDone: (t: Turn) => void }) {
   const [files, setFiles] = useState<any[]>([]);
@@ -108,7 +126,9 @@ export function ModelingPanel({ showToast, onDone }: { showToast: (m: string) =>
   return (
     <div className="space-y-3">
       <Card title="数据" right={<SourceChip s="computed_from_data" />}>
-        <NativeSelect aria-label="数据文件" value={sel} onChange={(e) => setSel(e.target.value)} className="text-[11.5px]">
+        <label className="block">
+          <span className={LABEL_CLS}>数据文件</span>
+          <NativeSelect aria-label="数据文件" value={sel} onChange={(e) => setSel(e.target.value)} className="text-[12px]">
           {files.length === 0 && <option value="">未找到 CSV/XLSX（可拖入窗口上传）</option>}
           {files.filter((f) => f.role !== "corpus").length > 0 && (
             <optgroup label="数据集">
@@ -124,40 +144,39 @@ export function ModelingPanel({ showToast, onDone }: { showToast: (m: string) =>
               ))}
             </optgroup>
           )}
-        </NativeSelect>
+          </NativeSelect>
+        </label>
         {desc && (
-          <div className="mt-2 space-y-1.5 text-[11px]">
-            <div className="flex gap-3 text-[var(--color-ink-3)]">
-              <span>{desc.n_rows} 行</span>
-              <span>{desc.columns.length} 列</span>
-              <span>{desc.numeric_columns.length} 数值 / {desc.categorical_columns.length} 类别</span>
+          <div className="mt-3">
+            <p className="m-0 text-[11.5px] tabular-nums text-[var(--color-ink-3)]">
+              {desc.n_rows} 行 · {desc.columns.length} 列 · {desc.numeric_columns.length} 数值列 / {desc.categorical_columns.length} 类别列
+            </p>
+            <label className="mt-3 block">
+              <span className={LABEL_CLS}>目标列</span>
+              <NativeSelect aria-label="目标列" value={target} onChange={(e) => setTarget(e.target.value)} className="text-[12px]">
+                {(desc.numeric_columns || []).map((c: string) => <option key={c} value={c}>{c}</option>)}
+              </NativeSelect>
+            </label>
+            <div className="mt-3">
+              <span className={LABEL_CLS}>模型类型</span>
+              <div className="flex gap-1 rounded-[10px] border border-[var(--color-line)] bg-[var(--color-rail)] p-1" role="group" aria-label="模型类型">
+                {([["rf", "RF 随机森林"], ["gp", "GP 高斯过程"]] as const).map(([v, label]) => (
+                  <button key={v} type="button" aria-pressed={modelType === v} onClick={() => setModelType(v)}
+                    className={`h-7 flex-1 rounded-[7px] text-[12px] font-medium transition-colors ${modelType === v ? "bg-[var(--color-ink)] text-white" : "text-[var(--color-ink-2)] hover:bg-white hover:text-[var(--color-ink)]"}`}>
+                    {label}
+                  </button>
+                ))}
+              </div>
             </div>
-            <div className="flex gap-2">
-              <label className="flex-1">
-                <span className="mb-1 block text-[10px] text-[var(--color-ink-3)]">目标列</span>
-                <NativeSelect aria-label="目标列" value={target} onChange={(e) => setTarget(e.target.value)} className="text-[11.5px]">
-                  {(desc.numeric_columns || []).map((c: string) => <option key={c} value={c}>{c}</option>)}
-                </NativeSelect>
-              </label>
-              <label className="w-[104px]">
-                <span className="mb-1 block text-[10px] text-[var(--color-ink-3)]">模型</span>
-                <NativeSelect aria-label="模型类型" value={modelType} onChange={(e) => setModelType(e.target.value)} className="text-[11.5px]">
-                  <option value="rf">随机森林</option>
-                  <option value="gp">高斯过程</option>
-                </NativeSelect>
-              </label>
-            </div>
-            <div className="flex gap-2 pt-0.5">
-              <Button variant="primary" size="sm" className="flex-1" onClick={() => train(false)} disabled={!!busy || !target}>
+            <div className="mt-3 space-y-2">
+              <Button variant="primary" size="md" className="w-full" onClick={() => train(false)} disabled={!!busy || !target}>
                 {busy === "train" ? "训练中…" : "训练"}
               </Button>
-              <Button variant="secondary" size="sm" className="flex-1" onClick={() => train(true)} disabled={!!busy}>
-                {busy === "auto" ? "对比中…" : "自动比较 rf/gp"}
+              <Button variant="secondary" size="md" className="w-full" onClick={() => train(true)} disabled={!!busy}>
+                {busy === "auto" ? "对比中…" : "自动比较 RF / GP"}
               </Button>
             </div>
-            {(desc.warnings || []).slice(0, 3).map((w: string, i: number) => (
-              <p key={i} className="m-0 text-[10px] leading-relaxed text-[var(--color-amber)]">{w}</p>
-            ))}
+            <PanelWarnings items={desc.warnings} />
           </div>
         )}
       </Card>
@@ -185,9 +204,7 @@ export function ModelingPanel({ showToast, onDone }: { showToast: (m: string) =>
               ))}
             </div>
           )}
-          {(trained.warnings || []).slice(0, 3).map((w: string, i: number) => (
-            <p key={i} className="m-0 mt-2 text-[10px] leading-relaxed text-[var(--color-amber)]">{w}</p>
-          ))}
+          <PanelWarnings items={trained.warnings} />
         </Card>
       )}
 
@@ -219,9 +236,7 @@ export function ModelingPanel({ showToast, onDone }: { showToast: (m: string) =>
               <div className="mt-0.5 text-[11.5px] text-[var(--color-ink-3)]">
                 95% 近似区间 {pred.prediction?.interval_approx_95?.join(" ~ ")} · {pred.target}
               </div>
-              {(pred.warnings || []).map((w: string, i: number) => (
-                <p key={i} className="m-0 mt-1 text-[10px] leading-relaxed text-[var(--color-amber)]">{w}</p>
-              ))}
+              <PanelWarnings items={pred.warnings} />
             </div>
           )}
           {sug && (
@@ -244,15 +259,15 @@ export function ModelingPanel({ showToast, onDone }: { showToast: (m: string) =>
 
       <Card title={`已训练模型（${models.length}）`}>
         {models.length === 0 && <div className="text-[11.5px] text-[var(--color-ink-3)]">还没有模型。</div>}
-        <div className="max-h-56 space-y-1 overflow-y-auto">
+        <div className="max-h-64 space-y-1.5 overflow-y-auto">
           {models.map((m) => (
-            <div key={m.model_id} className="group flex items-center gap-2 rounded-md bg-white px-2 py-1.5 text-[11px]">
-              <Button variant="ghost" size="sm" className="h-auto min-w-0 flex-1 justify-start px-1 py-0.5" onClick={() => pickModel(m)}>
-                <div className="mono truncate font-medium" title={m.model_id}>{m.model_id}</div>
-                <div className="truncate text-[10px] text-[var(--color-ink-3)]">
-                  {m.model_type} → {m.target} · n={m.n_rows_used}
+            <div key={m.model_id} className="group flex items-center gap-2 rounded-[10px] border border-[var(--color-line)] bg-white px-3 py-2 hover:border-[var(--color-line-strong)]">
+              <button type="button" className="min-w-0 flex-1 text-left" onClick={() => pickModel(m)} title="载入此模型做预测">
+                <div className="mono truncate text-[12px] font-medium text-[var(--color-ink)]">{m.model_id}</div>
+                <div className="mt-0.5 truncate text-[11.5px] text-[var(--color-ink-3)]">
+                  {modelTypeLabel(m.model_type)} · {m.target} · n={m.n_rows_used}
                 </div>
-              </Button>
+              </button>
               <Button variant="danger" size="icon-sm" onClick={() => remove(m.model_id)} aria-label="删除模型"
                 className="shrink-0 opacity-0 group-hover:opacity-100">
                 <X size={12} />

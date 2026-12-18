@@ -337,10 +337,10 @@ export function ModelResult({ r }: { r: any }) {
               const pct = Math.round((x.importance || 0) * 100);
               return (
                 <div key={x.feature} className="flex items-center gap-2 text-[11.5px]">
-                  <dt className="w-28 shrink-0 truncate text-[var(--color-ink-3)]" title={x.feature}>{x.feature}</dt>
+                  <dt className="w-24 shrink-0 truncate text-[var(--color-ink-3)]" title={x.feature}>{x.feature}</dt>
                   <dd className="m-0 min-w-0 flex-1">
-                    <span className="block h-1.5 overflow-hidden rounded-full bg-[var(--color-rail)]">
-                      <span className="block h-full rounded-full bg-[var(--color-teal)]" style={{ width: `${Math.min(100, pct)}%` }} />
+                    <span className="block h-[3px] overflow-hidden rounded-full bg-[var(--color-line)]">
+                      <span className="block h-full rounded-full bg-[var(--color-ink-2)]" style={{ width: `${Math.min(100, pct)}%` }} />
                     </span>
                   </dd>
                   <span className="w-10 shrink-0 text-right font-medium tabular-nums text-[var(--color-ink-2)]">{pct}%</span>

@@ -104,13 +104,12 @@ export function PendingTurn({ text, tools, think }: { text: string; tools?: Live
   );
 }
 
-export function TurnView({ turn, onPick, onOpenPanel, onSelect, onPickFile, selected }: {
+export function TurnView({ turn, onPick, onOpenPanel, onSelect, onPickFile }: {
   turn: Turn; onPick?: (v: string) => void; onOpenPanel?: (p: PanelId) => void;
-  /** 点任意一轮空白处 → 把该轮钉到右栏「结果/证据」页；卡片内按钮点击不冒泡钉选 */
+  /** 点任意一轮空白处 → 把该轮钉到右栏「结果/证据」页；卡片内按钮点击不冒泡钉选（无选中描边，用户要求去掉蓝框） */
   onSelect?: (t: Turn) => void;
   /** 任务追问卡选文件：App 上传后以路径续答 */
   onPickFile?: (f: File) => void;
-  selected?: boolean;
 }) {
   const [showTrace, setShowTrace] = useState(false);
   const timeline = buildTimeline(turn.events, turn.answer);
@@ -125,7 +124,7 @@ export function TurnView({ turn, onPick, onOpenPanel, onSelect, onPickFile, sele
     || (x.name === "ligand_packing_compare" && (x.result?.rows || []).length >= 2)
   )).map((x) => x.id));
   return (
-    <div id={`turn-${turn.id}`} className={`-m-2 space-y-2.5 rounded-[14px] p-2 ${selected ? "ring-2 ring-[var(--color-teal-line)]" : ""} ${onSelect ? "cursor-pointer" : ""}`}
+    <div id={`turn-${turn.id}`} className={`space-y-2.5 rounded-[14px] ${onSelect ? "cursor-pointer" : ""}`}
       onClick={() => onSelect?.(turn)} title={onSelect ? "点击本轮空白处：把结果钉到右侧面板" : undefined}>
       <div className="flex justify-end">
         <div className="max-w-[82%] rounded-[16px] rounded-br-[4px] bg-[#f4f4f5] px-3.5 py-2 text-[13px] text-[var(--color-ink)] [overflow-wrap:anywhere]">{turn.question}</div>

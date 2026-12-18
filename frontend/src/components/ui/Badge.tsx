@@ -2,25 +2,17 @@ import * as React from "react";
 import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "../../lib/cn";
 
-/** 徽章：来源标记/分类标签统一走这里（无渐变、无发光，只有边框+浅底）。 */
+/** 徽章：来源标记统一简约描边风——白底、发丝线、墨灰字，不分色、无渐变（2026-12-18 用户要求）。 */
+const MINIMAL = "border-[var(--color-line-strong)] bg-white text-[var(--color-ink-2)]";
 const badgeVariants = cva(
-  "inline-flex shrink-0 items-center gap-1 rounded border px-1.5 py-px text-[10px] font-medium leading-4",
+  "inline-flex shrink-0 items-center gap-1 rounded-[6px] border px-1.5 py-px text-[11px] font-medium leading-4",
   {
     variants: {
       variant: {
-        neutral: "border-slate-200 bg-slate-100 text-slate-600",
-        accent: "border-[var(--color-teal-line)] bg-[var(--color-teal-soft)] text-[var(--color-teal)]",
-        teal: "border-teal-200 bg-teal-50 text-teal-700",
-        sky: "border-sky-200 bg-sky-50 text-sky-700",
-        violet: "border-violet-200 bg-violet-50 text-violet-700",
-        emerald: "border-emerald-200 bg-emerald-50 text-emerald-700",
-        amber: "border-amber-200 bg-amber-50 text-amber-700",
-        rose: "border-rose-200 bg-rose-50 text-rose-700",
-        cyan: "border-cyan-200 bg-cyan-50 text-cyan-700",
-        orange: "border-orange-200 bg-orange-50 text-orange-700",
-        stone: "border-stone-200 bg-stone-100 text-stone-600",
+        neutral: MINIMAL, accent: MINIMAL, teal: MINIMAL, sky: MINIMAL, violet: MINIMAL,
+        emerald: MINIMAL, amber: MINIMAL, rose: MINIMAL, cyan: MINIMAL, orange: MINIMAL,
+        stone: MINIMAL, outline: MINIMAL,
         danger: "border-transparent bg-[var(--color-danger-soft)] text-[var(--color-danger)]",
-        outline: "border-[var(--color-line-strong)] bg-white text-[var(--color-ink-2)]",
       },
     },
     defaultVariants: { variant: "neutral" },
