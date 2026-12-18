@@ -24,7 +24,7 @@
 
 ## 模型选择（同 DSH 的 Trae 渠道）
 
-- 顶栏两个下拉：**插件**（`Trae · DSH 桥接`）和**模型**（`/api/models` 实时拉取，39 个模型：DeepSeek-V4-Pro / deepseek-v4.1-flash / glm-5.4 / kimi-k3 / minimax-m3 / Doubao-Seed-2.1-Pro …，显示倍率），选择持久化到 localStorage。
+- 顶栏两个下拉：**插件**（`Trae · DSH 桥接`）和**模型**（`/api/models` 实时拉取，38 个模型（solo.trae.cn 实时目录去重）：DeepSeek-V4-Pro / deepseek-v4.1-flash / glm-5.4 / kimi-k3 / minimax-m3 / Doubao-Seed-2.1-Pro …，显示倍率；离线回退名单已同步为同一全集，另支持下拉底部「＋ 自定义模型…」自填模型 ID），选择持久化到 localStorage。
 - 请求体 `{question, plugin, model}` → 后端按插件清单解析 token 与 baseURL，模型按用户所选覆盖默认值。
 - 离线开关已移除；未配置模型时 `/api/chat` 返回明确错误，不回落规则路由。
 

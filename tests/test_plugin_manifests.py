@@ -15,8 +15,10 @@ def test_trae_manifest_is_union_of_verified_ids():
     rows = _models("trae-dsh")
     ids = [r["id"] for r in rows]
     assert len(ids) == len(set(ids))
+    assert len(ids) >= 35  # 实时目录约 38 个（solo.trae.cn /models 去重快照）
     for expected in ("deepseek-v4.1-flash", "DeepSeek-V4-Pro-Official", "glm-5.4", "kimi-k3",
-                     "DeepSeek-V4-Flash-Official", "glm-5.2", "kimi-k2.6", "mimo-v2.6-flash"):
+                     "DeepSeek-V4-Flash-Official", "glm-5.2", "kimi-k2.6", "mimo-v2.6-flash",
+                     "glm-5.3", "minimax-m3", "Doubao-Seed-2.1-Pro"):
         assert expected in ids, expected
 
 
