@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
-  Atom, BookOpen, Beaker, FlaskConical, FolderOpen, Gauge, Hexagon, Layers, Library,
+  Atom, BookOpen, FlaskConical, FolderOpen, Gauge, Hexagon, Layers,
   MessageSquarePlus, Plug, Search, Settings2, Sparkles, Thermometer, Upload, X, ChevronDown,
   CircleDot, Network, FileText, BarChart3, Loader2, ArrowUp, ArrowDown, PanelRight, PanelLeft, GripVertical, Paperclip,
   Square,
@@ -521,18 +521,6 @@ export function App() {
           </Tip>
         </div>
         <div className="ml-auto flex items-center gap-4 text-[11.5px] text-[var(--color-ink-3)]">
-          <Tip label={llmInfo ? `${llmInfo.provider} · ${model || llmInfo.model}` : "模型未配置"}>
-            <span className="inline-flex items-center gap-1.5">
-              <span className={`h-1.5 w-1.5 rounded-full ${llmInfo?.configured ? "bg-[var(--color-green)]" : "bg-[var(--color-danger)]"}`} />
-              {llmInfo?.configured ? "模型已连接" : "模型未配置"}
-            </span>
-          </Tip>
-          <Tip label="知识库文档数">
-            <span className="inline-flex items-center gap-1.5"><Library size={12.5} /><span className="hidden xl:inline">知识库</span> {kbStats?.n_docs ?? status?.kb?.n_docs ?? "…"}</span>
-          </Tip>
-          <Tip label="实验批次">
-            <span className="inline-flex items-center gap-1.5"><Beaker size={12.5} /><span className="hidden xl:inline">批次</span> {status?.notebook?.batches ?? 0}</span>
-          </Tip>
           <Tip label={leftCollapsed ? "展开左侧会话栏" : "收起左侧会话栏（给对话与图腾宽）"}>
             <Button variant="ghost" size="icon" className="no-drag" onClick={() => setLeftCollapsed((v) => !v)} aria-label="切换左侧栏">
               <PanelLeft size={14} />
@@ -603,7 +591,9 @@ export function App() {
               <div key={s.id}
                 className={`group mb-0.5 flex cursor-pointer items-center gap-2 rounded-[8px] px-2.5 py-[7px] text-[12.5px] transition-colors ${s.id === activeId ? "bg-[var(--color-teal-soft)] text-[var(--color-ink)]" : "text-[var(--color-ink-2)] hover:bg-[#f4f4f5]"}`}
                 onClick={() => { setActiveId(s.id); setLastTurn(s.turns[s.turns.length - 1] ?? null); }}>
-                <span className="min-w-0 flex-1 truncate" title={s.title || "新对话"}>{s.title || "新对话"}</span>
+                <span className="min-w-0 flex-1 truncate" title={s.title && s.title !== "新对话" ? s.title : (s.turns[0]?.question || "新对话")}>
+                  {s.title && s.title !== "新对话" ? s.title : (s.turns[0]?.question?.slice(0, 22) || "新对话")}
+                </span>
                 <Button variant="danger" size="icon-sm" className="hidden group-hover:inline-flex"
                   onClick={(e) => { e.stopPropagation(); deleteSession(s.id); }} aria-label="删除会话"><X size={12} /></Button>
               </div>
