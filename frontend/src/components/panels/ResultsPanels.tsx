@@ -1,11 +1,40 @@
 import { useEffect, useState } from "react";
 import { api } from "../../lib/api";
 import { Layers, BookOpen } from "lucide-react";
-import type { PanelId, Turn } from "../../lib/types";
+import type { PanelId, ToolRun, Turn } from "../../lib/types";
 import { Empty, SourceChip, plotDownloads } from "../shared";
 import { Button } from "../ui/Button";
 import { ZoomableImage, plotAssetUrl } from "../ImageZoom";
-import { BrusResult, DiscoveryResult, EvalResult, ExtractResult, HEADGROUP_ZH, InverseResult, LigandCompareCard, LigandResult, MaterialResult, ModelPredictResult, ModelResult, PlotToolCard, PredictResult, RankingResult, SpectraResult } from "../ResultCards";
+import { HEADGROUP_ZH, LigandCompareCard, PlotToolCard, modelTypeLabel } from "../ResultCards";
+
+const COMPACT_LABEL: Record<string, string> = {
+  analyze_ligand: "配体分析", ligand_card: "配体卡片", recommend_ligands: "配体推荐",
+  inverse_design: "逆向设计", predict_recipe: "配方预测", material_info: "材料速查",
+  spectra_fit: "光谱拟合", brus_size: "Brus 粒径", evaluate_recipe_model: "配方模型评测",
+  literature_extract: "文献抽取", ligand_discovery: "配体发现",
+  model_train: "模型训练", model_auto: "自动建模", model_predict: "模型预测", model_suggest: "下一批实验建议",
+};
+
+/** 右栏紧凑摘要：完整卡只在对话中出现一次（截图重复渲染修复），右栏给关键数 + 定位回对话。 */
+function CompactResult({ t, turn, onLocate }: { t: ToolRun; turn: Turn; onLocate?: (t: Turn) => void }) {
+  const r: any = t.result || {};
+  let line = t.summary || "";
+  const met = r.metrics?.cv || r.metrics?.holdout || {};
+  if (/^model_train$/.test(t.name) && met.rmse != null) line = `CV R² ${met.r2 ?? "—"} · RMSE ${met.rmse} · MAE ${met.mae ?? "—"}`;
+  if (t.name === "model_auto" && r.best_model_type) line = `最佳 ${modelTypeLabel(r.best_model_type)}（${r.best_model_id || ""}）`;
+  if (t.name === "brus_size" && r.diameter_nm != null) line = `直径 ${r.diameter_nm} nm`;
+  if (t.name === "spectra_fit") line = `峰位 ${r.fit?.peak_nm ?? r.peak_nm ?? "—"} nm`;
+  return (
+    <div className="rounded-[12px] border border-[var(--color-line)] bg-white px-3.5 py-3">
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-[13px] font-medium text-[var(--color-ink)]">{COMPACT_LABEL[t.name] || t.name}</span>
+        {onLocate && <Button variant="ghost" size="xs" onClick={() => onLocate(turn)}>在对话中定位</Button>}
+      </div>
+      {line && <p className="m-0 mt-1 text-[11.5px] leading-relaxed text-[var(--color-ink-2)]">{line}</p>}
+      <p className="m-0 mt-1 text-[11.5px] text-[var(--color-ink-3)]">完整卡片在本轮对话中（避免与对话重复渲染）；图与宽表才在此放大。</p>
+    </div>
+  );
+}
 
 function QuickLinks({ onOpenPanel }: { onOpenPanel?: (p: PanelId) => void }) {
   if (!onOpenPanel) return null;
@@ -22,7 +51,9 @@ function QuickLinks({ onOpenPanel }: { onOpenPanel?: (p: PanelId) => void }) {
   );
 }
 
-export function ResultsPanel({ turn, onOpenPanel }: { turn: Turn | null; onOpenPanel?: (p: PanelId) => void }) {
+export function ResultsPanel({ turn, onOpenPanel, onLocate }: {
+  turn: Turn | null; onOpenPanel?: (p: PanelId) => void; onLocate?: (t: Turn) => void;
+}) {
   if (!turn) return (
     <div className="space-y-3">
       <Empty icon={Layers} text="提问后这里会显示结构化结果卡；点击对话中任意一轮可把该轮钉到这里" />
@@ -46,7 +77,7 @@ export function ResultsPanel({ turn, onOpenPanel }: { turn: Turn | null; onOpenP
   if (turn.tools.length === 0) {
     return (
       <div className="space-y-3">
-        <Empty icon={Layers} text={turn.task ? "本轮为任务流程，结果实验单已在对话中显示；点击对话中任意一轮可钉到这里" : "本轮为纯文本回答，没有结构化工具结果；提问含配体/配方/光谱等关键词会触发工具卡"} />
+        <Empty icon={Layers} text={turn.task ? "本轮为任务流程，结果实验单已在对话中显示；点击对话中任意一轮可钉到这里" : "本轮为纯文本回答，没有结构化工具结果。在对话中追问具体体系（如配体/配方/光谱文件）即可得到结构化卡片。"} />
         <QuickLinks onOpenPanel={onOpenPanel} />
       </div>
     );
@@ -56,20 +87,11 @@ export function ResultsPanel({ turn, onOpenPanel }: { turn: Turn | null; onOpenP
       <h3 className="m-0 text-[13px] font-semibold">最近一次结果</h3>
       {turn.tools.map((t) => {
         const r = t.result || {};
-        if (/analyze_ligand|ligand_card/.test(t.name)) return <LigandResult key={t.id} r={r} />;
-        if (/recommend_ligands/.test(t.name)) return <RankingResult key={t.id} r={r} />;
-        if (/inverse_design/.test(t.name)) return <InverseResult key={t.id} r={r} />;
-        if (/predict_recipe/.test(t.name)) return <PredictResult key={t.id} r={r} />;
-        if (/material_info/.test(t.name)) return <MaterialResult key={t.id} r={r} />;
-        if (/spectra_fit/.test(t.name)) return <SpectraResult key={t.id} r={r} />;
-        if (/brus_size/.test(t.name)) return <BrusResult key={t.id} r={r} />;
-        if (/evaluate_recipe_model/.test(t.name)) return <EvalResult key={t.id} r={r} />;
-        if (/literature_extract/.test(t.name)) return <ExtractResult key={t.id} r={r} />;
-        if (/^model_(train|auto)$/.test(t.name)) return <ModelResult key={t.id} r={r} />;
-        if (/^model_(predict|suggest)$/.test(t.name)) return <ModelPredictResult key={t.id} r={r} />;
+        // 图在右栏放大（宽内容正当）；其余完整卡只在对话里出现一次，右栏给紧凑摘要+定位
         if ((t.name === "plot_data" || t.name === "digitize_trace" || t.name === "mechanism_diagram") && (r.files?.png || r.files?.svg || r.files?.overlay))
           return <PlotToolCard key={t.id} t={t} />;
-        if (t.name === "ligand_discovery" && r.candidates) return <DiscoveryResult key={t.id} r={r} />;
+        if (/analyze_ligand|ligand_card|recommend_ligands|inverse_design|predict_recipe|material_info|spectra_fit|brus_size|evaluate_recipe_model|literature_extract|ligand_discovery|^model_/.test(t.name))
+          return <CompactResult key={t.id} t={t} turn={turn} onLocate={onLocate} />;
         if (t.name === "ligand_packing_compare" && (r.rows || []).length >= 2) return (
           <LigandCompareCard key={t.id} title="几何两两对比"
             items={(r.rows || []).map((row: any) => ({

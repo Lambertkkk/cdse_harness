@@ -273,8 +273,27 @@ export function SpectraResult({ r }: { r: any }) {
 function Stat({ label, value }: { label: string; value: string }) {
   return (
     <div className="rounded-lg bg-white p-2">
-      <div className="text-[10px] uppercase tracking-wide text-[var(--color-ink-3)]">{label}</div>
-      <div className="mt-0.5 text-[15px] font-semibold text-[var(--color-teal)]">{value}</div>
+      <div className="text-[11px] uppercase tracking-wide text-[var(--color-ink-3)]">{label}</div>
+      <div className="mt-0.5 text-[15px] font-semibold tabular-nums text-[var(--color-ink)]">{value}</div>
+    </div>
+  );
+}
+
+const MODEL_TYPE_LABEL: Record<string, string> = { rf: "RF 随机森林", gp: "GP 高斯过程" };
+export function modelTypeLabel(t?: string): string {
+  return t ? (MODEL_TYPE_LABEL[t] || t) : "—";
+}
+
+function WarningLines({ warnings }: { warnings?: string[] }) {
+  if (!warnings?.length) return null;
+  return (
+    <div className="mt-2 space-y-1">
+      {warnings.slice(0, 3).map((w: string, i: number) => (
+        <div key={i} className="flex items-start gap-1.5 rounded-[8px] bg-[var(--color-amber-soft)] px-2 py-1.5 text-[11.5px] leading-relaxed text-[var(--color-amber)]">
+          <AlertTriangle size={12} className="mt-[1px] shrink-0" />
+          <span>{w}</span>
+        </div>
+      ))}
     </div>
   );
 }
@@ -284,17 +303,24 @@ export function ModelResult({ r }: { r: any }) {
   const met = r.metrics?.cv || r.metrics?.holdout || {};
   return (
     <Card title={isAuto ? `自动建模 · ${r.target}` : `模型训练 · ${r.target}`} right={<SourceChip s="model_prediction" />}>
-      <div className="mono text-[11.5px] text-[var(--color-ink-3)]">{isAuto ? r.best_model_id : r.model_id} · {isAuto ? r.best_model_type : r.model_type}</div>
+      <div className="mono text-[11.5px] text-[var(--color-ink-3)]">{isAuto ? r.best_model_id : r.model_id} · {modelTypeLabel(isAuto ? r.best_model_type : r.model_type)}</div>
       {isAuto ? (
         <div className="mt-2 space-y-1">
-          {(r.results || []).map((x: any) => (
-            <div key={x.model_type} className="flex justify-between rounded-md bg-white px-2 py-1 text-[11px]">
-              <span className="font-medium">{x.model_type}</span>
-              <span className="text-[var(--color-ink-3)]">
-                {x.error ? `失败：${x.error}` : `RMSE ${(x.metrics?.cv || x.metrics?.holdout || {}).rmse} · n=${x.n_rows_used}`}
-              </span>
-            </div>
-          ))}
+          {(r.results || []).map((x: any) => {
+            const m = x.metrics?.cv || x.metrics?.holdout || {};
+            const best = x.model_type === r.best_model_type;
+            return (
+              <div key={x.model_type} className="flex items-center justify-between gap-2 rounded-md bg-white px-2 py-1.5 text-[11.5px]">
+                <span className="inline-flex items-center gap-1.5 font-medium text-[var(--color-ink)]">
+                  {modelTypeLabel(x.model_type)}
+                  {best && <Badge variant="accent">最佳</Badge>}
+                </span>
+                <span className="tabular-nums text-[var(--color-ink-3)]">
+                  {x.error ? `失败：${x.error}` : `R² ${m.r2 ?? "—"} · RMSE ${m.rmse ?? "—"} · n=${x.n_rows_used}`}
+                </span>
+              </div>
+            );
+          })}
         </div>
       ) : (
         <div className="mt-2 grid grid-cols-3 gap-1.5">
@@ -304,15 +330,16 @@ export function ModelResult({ r }: { r: any }) {
         </div>
       )}
       {(r.feature_importance || []).length > 0 && (
-        <dl className="mt-2 space-y-1 text-[11px]">
-          {r.feature_importance.slice(0, 4).map((x: any) => (
-            <Row key={x.feature} k={x.feature} v={`${(x.importance * 100).toFixed(0)}%`} />
-          ))}
-        </dl>
+        <div className="mt-2.5">
+          <div className="mb-1 text-[11.5px] font-medium text-[var(--color-ink-2)]">特征重要性</div>
+          <dl className="space-y-1 text-[11.5px]">
+            {r.feature_importance.slice(0, 4).map((x: any) => (
+              <Row key={x.feature} k={x.feature} v={`${(x.importance * 100).toFixed(0)}%`} />
+            ))}
+          </dl>
+        </div>
       )}
-      {(r.warnings || []).slice(0, 2).map((w: string, i: number) => (
-        <p key={i} className="m-0 mt-1.5 text-[10px] leading-relaxed text-[var(--color-amber)]">{w}</p>
-      ))}
+      <WarningLines warnings={r.warnings} />
     </Card>
   );
 }
@@ -340,13 +367,11 @@ export function ModelPredictResult({ r }: { r: any }) {
   const p = r.prediction || {};
   return (
     <Card title={`模型预测 · ${r.target}`} right={<SourceChip s="model_prediction" />}>
-      <div className="text-[24px] font-semibold text-[var(--color-teal)]">
+      <div className="text-[24px] font-semibold tabular-nums text-[var(--color-ink)]">
         {p.mean ?? "—"}<span className="ml-1 text-[12px] font-normal text-[var(--color-ink-3)]">± {p.std}</span>
       </div>
       <div className="mt-1 text-[11.5px] text-[var(--color-ink-3)]">95% 近似区间 {p.interval_approx_95?.join(" ~ ")} · n={r.n_train}</div>
-      {(r.warnings || []).map((w: string, i: number) => (
-        <p key={i} className="m-0 mt-1.5 text-[10px] leading-relaxed text-[var(--color-amber)]">{w}</p>
-      ))}
+      <WarningLines warnings={r.warnings} />
     </Card>
   );
 }
@@ -355,7 +380,7 @@ export function BrusResult({ r }: { r: any }) {
   const p = r.parameters || {};
   return (
     <Card title="Brus 方程粒径估计" right={<SourceChip s="computed_from_spectrum" />}>
-      <div className="text-[24px] font-semibold text-[var(--color-teal)]">{r.diameter_nm ?? "—"}<span className="ml-1 text-[12px] font-normal text-[var(--color-ink-3)]">nm</span></div>
+      <div className="text-[24px] font-semibold tabular-nums text-[var(--color-ink)]">{r.diameter_nm ?? "—"}<span className="ml-1 text-[12px] font-normal text-[var(--color-ink-3)]">nm</span></div>
       <dl className="mt-2 space-y-1 text-[11px]">
         <Row k="输入 1S 峰" v={`${r.input_peak_nm} nm`} />
         <Row k="me / mh / ε" v={`${p.me} / ${p.mh} / ${p.eps}`} />

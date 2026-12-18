@@ -124,10 +124,13 @@ export function App() {
     let alive = true;
     api.sessionsGet().then((r) => {
       if (!alive) return;
-      const remote: Session[] = Array.isArray(r.sessions) ? r.sessions : [];
-      if (remote.length) {
-        setSessions(remote);
-        setActiveId(remote[0]?.id ?? null);
+      const remoteAll: Session[] = Array.isArray(r.sessions) ? r.sessions : [];
+      // 剪掉镜像里的僵尸空会话（标题「新对话」且无轮次），否则列表会堆同名空行
+      const remote = remoteAll.filter((s) => (s.turns?.length ?? 0) > 0 || (s.title && s.title !== "新对话"));
+      const bootList = remote.length ? remote : remoteAll.slice(0, 1);
+      if (bootList.length) {
+        setSessions(bootList);
+        setActiveId(bootList[0]?.id ?? null);
       } else {
         // 远端为空：把本机 localStorage 旧会话迁过去（仅首次）
         try {
@@ -457,7 +460,8 @@ export function App() {
 
   const visibleSessions = sessions
     .filter((s) => {
-      if (!(s.title || s.turns.length > 0 || s.id === activeId)) return false;
+      const meaningful = (s.turns?.length ?? 0) > 0 || (!!s.title && s.title !== "新对话");
+      if (!meaningful && s.id !== activeId) return false;
       const q = sessionQuery.trim();
       if (!q) return true;
       return (s.title || "").includes(q) || s.turns.some((t) =>
@@ -536,10 +540,10 @@ export function App() {
             </span>
           </Tip>
           <Tip label="知识库文档数">
-            <span className="inline-flex items-center gap-1.5"><Library size={12.5} /> {kbStats?.n_docs ?? status?.kb?.n_docs ?? "…"}</span>
+            <span className="inline-flex items-center gap-1.5"><Library size={12.5} /><span className="hidden xl:inline">知识库</span> {kbStats?.n_docs ?? status?.kb?.n_docs ?? "…"}</span>
           </Tip>
           <Tip label="实验批次">
-            <span className="inline-flex items-center gap-1.5"><Beaker size={12.5} /> {status?.notebook?.batches ?? 0}</span>
+            <span className="inline-flex items-center gap-1.5"><Beaker size={12.5} /><span className="hidden xl:inline">批次</span> {status?.notebook?.batches ?? 0}</span>
           </Tip>
           <Tip label={leftCollapsed ? "展开左侧会话栏" : "收起左侧会话栏（给对话与图腾宽）"}>
             <Button variant="ghost" size="icon" className="no-drag" onClick={() => setLeftCollapsed((v) => !v)} aria-label="切换左侧栏">
@@ -611,8 +615,13 @@ export function App() {
               <div key={s.id}
                 className={`group mb-0.5 flex cursor-pointer items-center gap-1.5 rounded-[8px] px-2.5 py-[7px] text-[12.5px] transition-colors ${s.id === activeId ? "bg-[var(--color-teal-soft)] text-[var(--color-ink)]" : "text-[var(--color-ink-2)] hover:bg-[#f4f4f5]"}`}
                 onClick={() => { setActiveId(s.id); setLastTurn(s.turns[s.turns.length - 1] ?? null); }}>
-                {s.pinned && <Pin size={11} className="shrink-0 text-[var(--color-teal)]" aria-label="已置顶" />}
-                <span className="min-w-0 flex-1 truncate">{s.title || "新对话"}</span>
+                {s.pinned && <Pin size={11} className="mt-[3px] shrink-0 self-start text-[var(--color-teal)]" aria-label="已置顶" />}
+                <span className="min-w-0 flex-1" title={s.title || "新对话"}>
+                  <span className="block truncate">{s.title || "新对话"}</span>
+                  <span className="block truncate text-[11px] text-[var(--color-ink-3)]">
+                    {(s.turns?.length ?? 0)} 轮{(s.at ? ` · ${new Date(s.at).toLocaleString("zh-CN", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" })}` : "")}
+                  </span>
+                </span>
                 <Button variant="ghost" size="icon-sm" className="hidden group-hover:inline-flex"
                   onClick={(e) => { e.stopPropagation(); togglePinSession(s.id); }} aria-label={s.pinned ? "取消置顶" : "置顶会话"} title={s.pinned ? "取消置顶" : "置顶"}><Pin size={11} /></Button>
                 <Button variant="ghost" size="icon-sm" className="hidden group-hover:inline-flex"
@@ -778,7 +787,7 @@ export function App() {
                 </DropdownMenuContent>
               </DropdownMenu>
             </TabsList>
-            <TabsContent value="results"><ResultsPanel turn={lastTurn} onOpenPanel={openPanel} /></TabsContent>
+            <TabsContent value="results"><ResultsPanel turn={lastTurn} onOpenPanel={openPanel} onLocate={(tt) => { setLastTurn(tt); document.getElementById(`turn-${tt.id}`)?.scrollIntoView({ behavior: "smooth", block: "center" }); }} /></TabsContent>
             <TabsContent value="evidence"><EvidencePanel turn={lastTurn} /></TabsContent>
             <TabsContent value="plots"><PlotsPanel showToast={showToast} /></TabsContent>
             <TabsContent value="catalog"><CatalogPanel showToast={showToast} /></TabsContent>
@@ -829,7 +838,7 @@ function WindowControls() {
   if (!bridge?.minimize) return null;
   const btn = "no-drag grid h-14 w-12 place-items-center text-[var(--color-ink-3)] transition-colors hover:bg-[#f4f4f5] hover:text-[var(--color-ink)]";
   return (
-    <div className="no-drag ml-1 flex items-stretch self-stretch">
+    <div className="no-drag ml-1 flex items-stretch self-stretch border-l border-[var(--color-line)]">
       <button onClick={() => bridge.minimize()} className={btn} aria-label="最小化" title="最小化">
         <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M0 5h10" stroke="currentColor" strokeWidth="1" /></svg>
       </button>

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { AlertTriangle, ArrowUp, Check, CheckCircle2, ChevronDown, Loader2 } from "lucide-react";
 import type { Deliverable, PanelId, TaskResult, ToolRun, Turn } from "../lib/types";
 import { SourceChip, plotDownloads } from "./shared";
@@ -45,15 +45,29 @@ export interface LiveTool {
   callId: string; name: string; args?: string; ok?: boolean | null; summary?: string; durationMs?: number;
 }
 
+/** 毫秒人性化：≥1s 显示秒（如 99302 → 99 s），不再把 99 秒写成 99302 ms */
+export function formatDuration(ms?: number | null): string {
+  if (ms == null) return "";
+  if (ms < 1000) return `${Math.round(ms)} ms`;
+  const s = ms / 1000;
+  return `${s >= 10 ? Math.round(s) : s.toFixed(1)} s`;
+}
+
 /**
  * 进行中的那一轮：先回显用户气泡，再实时显示工具行（流式），最后是处理中状态。
  * orb 的 state 用 working（运行中的动画），text colour 跟随当前文字色。
  */
 export function PendingTurn({ text, tools, think }: { text: string; tools?: LiveTool[]; think?: string }) {
+  const [waitMs, setWaitMs] = useState(0);
+  useEffect(() => {
+    const t0 = Date.now();
+    const id = window.setInterval(() => setWaitMs(Date.now() - t0), 250);
+    return () => window.clearInterval(id);
+  }, []);
   return (
     <div className="space-y-2.5">
       <div className="flex justify-end">
-        <div className="max-w-[82%] rounded-[16px] rounded-br-[4px] bg-[#f4f4f5] px-3.5 py-2 text-[13px] text-[var(--color-ink)]">{text}</div>
+        <div className="max-w-[82%] rounded-[16px] rounded-br-[4px] bg-[#f4f4f5] px-3.5 py-2 text-[13px] text-[var(--color-ink)] [overflow-wrap:anywhere]">{text}</div>
       </div>
       {(tools || []).map((t) => (
         <div key={t.callId} className="flex items-center gap-2 rounded-[10px] border border-[var(--color-line)] bg-[var(--color-rail)] px-2.5 py-[7px]">
@@ -67,7 +81,7 @@ export function PendingTurn({ text, tools, think }: { text: string; tools?: Live
             {t.ok ? (t.summary || "") : (t.args ? describeArgs(t.args) : "")}
           </span>
           {t.durationMs != null && t.durationMs > 3000 && (
-            <span className="shrink-0 text-[10px] tabular-nums text-[var(--color-ink-3)]">{t.durationMs} ms</span>
+            <span className="shrink-0 text-[10px] tabular-nums text-[var(--color-ink-3)]">{formatDuration(t.durationMs)}</span>
           )}
         </div>
       ))}
@@ -83,7 +97,8 @@ export function PendingTurn({ text, tools, think }: { text: string; tools?: Live
       >
         <Loader2 size={14} className="shrink-0 animate-spin text-[var(--color-teal)]" />
         <span>{tools?.length ? "正在汇总回答…" : "正在查询工具与知识库…"}</span>
-        <span className="ml-auto hidden sm:inline">点输入框旁的停止按钮可中断</span>
+        <span className="ml-auto tabular-nums">已等待 {formatDuration(waitMs)}</span>
+        <span className="hidden sm:inline">· 点停止可中断</span>
       </div>
     </div>
   );
@@ -100,16 +115,25 @@ export function TurnView({ turn, onPick, onOpenPanel, onSelect, onPickFile, sele
   const [showTrace, setShowTrace] = useState(false);
   const timeline = buildTimeline(turn.events, turn.answer);
   const showTraceBtn = hasTrace(turn.events, turn.kbHits, turn.answer);
+  // 是否已有内联结构化卡（工具行与卡片二选一，避免同轮重复出现两次同信息）
+  const inlineIds = new Set(turn.tools.filter((x) => x.ok !== false && (
+    x.result?.files?.png || x.result?.files?.svg || x.result?.files?.overlay
+    || /^model_(train|auto|predict|suggest)$/.test(x.name)
+    || (/analyze_ligand|ligand_card/.test(x.name) && x.result?.descriptor?.smiles)
+    || (x.name === "ligand_discovery" && x.result?.candidates)
+    || (x.name === "recommend_ligands" && (x.result?.ranking || []).length >= 2)
+    || (x.name === "ligand_packing_compare" && (x.result?.rows || []).length >= 2)
+  )).map((x) => x.id));
   return (
-    <div className={`space-y-2.5 rounded-[14px] ${selected ? "ring-2 ring-[var(--color-teal-line)]" : ""} ${onSelect ? "cursor-pointer" : ""}`}
+    <div id={`turn-${turn.id}`} className={`-m-2 space-y-2.5 rounded-[14px] p-2 ${selected ? "ring-2 ring-[var(--color-teal-line)]" : ""} ${onSelect ? "cursor-pointer" : ""}`}
       onClick={() => onSelect?.(turn)} title={onSelect ? "点击本轮空白处：把结果钉到右侧面板" : undefined}>
       <div className="flex justify-end">
-        <div className="max-w-[82%] rounded-[16px] rounded-br-[4px] bg-[#f4f4f5] px-3.5 py-2 text-[13px] text-[var(--color-ink)]">{turn.question}</div>
+        <div className="max-w-[82%] rounded-[16px] rounded-br-[4px] bg-[#f4f4f5] px-3.5 py-2 text-[13px] text-[var(--color-ink)] [overflow-wrap:anywhere]">{turn.question}</div>
       </div>
       {turn.task && <TaskCard t={turn.task} onPick={onPick} onOpenPanel={onOpenPanel} onPickFile={onPickFile} />}
-      {turn.tools.length > 0 && (
+      {turn.tools.filter((t) => !inlineIds.has(t.id)).length > 0 && (
         <div className="space-y-1">
-          {turn.tools.map((t) => <ToolRow key={t.id} t={t} />)}
+          {turn.tools.filter((t) => !inlineIds.has(t.id)).map((t) => <ToolRow key={t.id} t={t} />)}
         </div>
       )}
       <div onClick={(e) => e.stopPropagation()}>
@@ -129,7 +153,7 @@ export function TurnView({ turn, onPick, onOpenPanel, onSelect, onPickFile, sele
       <div className="flex items-center gap-2 text-[11.5px] text-[var(--color-ink-3)]">
         <span>{turn.mode === "llm" ? "LLM" : turn.mode === "task" ? "任务流程" : turn.mode === "local" ? "本地工具" : "离线"}</span>
         {turn.model && <span>· {turn.model}</span>}
-        {turn.elapsedMs != null && turn.elapsedMs > 3000 && <span>· {Math.round(turn.elapsedMs)} ms</span>}
+        {turn.elapsedMs != null && turn.elapsedMs > 3000 && <span>· {formatDuration(turn.elapsedMs)}</span>}
         {showTraceBtn && (
           <Button variant="ghost" size="xs" className="ml-auto"
             aria-expanded={showTrace}
@@ -186,7 +210,7 @@ export function TurnView({ turn, onPick, onOpenPanel, onSelect, onPickFile, sele
                   {e.ok === false ? "调用失败" : (e.summary || (e.args ? describeArgs(e.args) : ""))}
                 </span>
                 {e.durationMs != null && e.durationMs > 3000 && (
-                  <span className="shrink-0 tabular-nums text-[10px] text-[var(--color-ink-3)]">{e.durationMs} ms</span>
+                  <span className="shrink-0 tabular-nums text-[10px] text-[var(--color-ink-3)]">{formatDuration(e.durationMs)}</span>
                 )}
               </div>
             );
@@ -323,7 +347,7 @@ function ToolRow({ t }: { t: ToolRun }) {
           : <AlertTriangle size={13} className="shrink-0 text-[var(--color-danger)]" />}
         <span className="shrink-0 text-[11.5px] font-medium text-[var(--color-ink-2)]">{label}</span>
         <span className="min-w-0 flex-1 truncate text-[11px] text-[var(--color-ink-3)]">{detail}</span>
-        {t.durationMs != null && t.durationMs > 3000 && <span className="shrink-0 text-[10px] tabular-nums text-[var(--color-ink-3)]">{t.durationMs} ms</span>}
+        {t.durationMs != null && t.durationMs > 3000 && <span className="shrink-0 text-[10px] tabular-nums text-[var(--color-ink-3)]">{formatDuration(t.durationMs)}</span>}
         <ChevronDown size={13} className={`shrink-0 text-[var(--color-ink-3)] transition-transform ${open ? "rotate-180" : ""}`} />
       </button>
       {open && (
