@@ -29,6 +29,14 @@
   --radius-ctl: 10px;
 }
 
+/* 文献面板主从双栏：按容器（右栏自身）宽度切换，面板 ≥560px 双列，否则堆叠 */
+.lit-root { container-type: inline-size; }
+.lit-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.lit-grid > * { min-width: 0; }
+@container (min-width: 560px) {
+  .lit-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+}
+
 html, body, #root { height: 100%; }
 body {
   margin: 0;
