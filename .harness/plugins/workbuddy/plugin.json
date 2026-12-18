@@ -1,0 +1,21 @@
+{
+  "name": "workbuddy",
+  "version": "0.1.0",
+  "description": "复用 WorkBuddy 登录积分：本地桥 scripts/workbuddy_bridge.py 以 OpenAI 兼容端点暴露本机 WorkBuddy CLI 无头对话（token 只在本机服务端读取）。使用前先运行桥的 --check 并完成 CLI 登录（/login），再启动桥。",
+  "provider": {
+    "id": "workbuddy",
+    "label": "WorkBuddy · 积分桥接",
+    "baseURL": "http://127.0.0.1:18765/v1",
+    "defaultModel": "deepseek-v4-flash",
+    "keyEnv": "WORKBUDDY_BRIDGE_TOKEN",
+    "auth": { "file": "~/.cdse-harness/workbuddy-bridge-token", "format": "raw" },
+    "models": [
+      { "id": "deepseek-v4-flash", "label": "Deepseek-V4-Flash" },
+      { "id": "deepseek-v4-pro", "label": "Deepseek-V4-Pro" },
+      { "id": "glm-5.3", "label": "GLM-5.3" },
+      { "id": "kimi-k3-2", "label": "Kimi-K3" },
+      { "id": "minimax-m2.7", "label": "MiniMax-M2.7" },
+      { "id": "default", "label": "Default" }
+    ]
+  }
+}
