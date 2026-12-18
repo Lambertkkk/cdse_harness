@@ -1,0 +1,280 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>文献面板重构预览 · CdSe Research Harness</title>
+<style>
+  :root{
+    --ink:#18181b; --ink2:#52525b; --ink3:#71717a; --line:#ededf0; --line2:#e4e4e7;
+    --rail:#fafafa; --accent:#4f46e5; --amber:#b45309; --bg:#f4f4f5;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.55 "Segoe UI","Microsoft YaHei UI",system-ui,sans-serif;padding:24px;}
+  h1{font-size:17px;margin:0 0 4px}
+  .sub{color:var(--ink3);font-size:12.5px;margin:0 0 16px}
+  .switcher{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px}
+  .switcher button{height:32px;padding:0 14px;border:1px solid var(--line2);border-radius:8px;background:#fff;color:var(--ink2);font:inherit;font-size:12.5px;cursor:pointer}
+  .switcher button.on{background:var(--ink);border-color:var(--ink);color:#fff}
+  .frame{background:#fff;border:1px solid var(--line2);border-radius:12px;max-width:720px;overflow:hidden}
+  .tabs{display:flex;gap:18px;padding:10px 16px 0;border-bottom:1px solid var(--line);font-size:12.5px;color:var(--ink3)}
+  .tabs span{padding:2px 0 8px}
+  .tabs span.on{color:var(--ink);font-weight:600;border-bottom:2px solid var(--accent);margin-bottom:-1px}
+  .body{padding:14px 16px 16px}
+  .card{border:1px solid var(--line);border-radius:10px;background:#fff}
+  .card+.card{margin-top:12px}
+  .card h3{margin:0;padding:10px 14px;font-size:13px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center}
+  .card .in{padding:12px 14px}
+  .badge{border:1px solid var(--line2);background:#fff;color:var(--ink2);border-radius:6px;padding:1px 7px;font-size:11px;font-weight:500}
+  .lbl{display:block;font-size:11.5px;font-weight:500;color:var(--ink2);margin-bottom:5px}
+  input[type=text]{width:100%;height:32px;border:1px solid var(--line2);border-radius:8px;padding:0 10px;font:inherit;font-size:12.5px;color:var(--ink);background:#fff}
+  input[type=text]:focus{outline:none;border-color:var(--accent)}
+  .rowbtns{display:flex;gap:8px;margin-top:10px}
+  .btn{flex:1;height:32px;border-radius:8px;font:inherit;font-size:12.5px;font-weight:500;cursor:pointer;border:1px solid var(--line2);background:#fff;color:var(--ink2)}
+  .btn.primary{background:var(--ink);border-color:var(--ink);color:#fff}
+  .btn:hover{border-color:#a1a1aa}
+  .note{margin:8px 0 0;font-size:11.5px;color:var(--ink3)}
+  .row{display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:8px;font-size:12px;cursor:pointer}
+  .row:hover{background:var(--rail)}
+  .row .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .row .ic{color:var(--ink3);flex:none}
+  .row.sel{background:var(--rail);box-shadow:inset 0 0 0 1px var(--line2)}
+  .status{font-size:11px;color:var(--ink3);flex:none}
+  .confirm{border:none;background:none;color:var(--accent);font:inherit;font-size:11.5px;cursor:pointer;padding:2px 4px;flex:none}
+  .list{max-height:230px;overflow:auto}
+  .chips{display:flex;gap:6px;padding:10px 14px 0}
+  .chip{border:1px solid var(--line2);background:#fff;border-radius:6px;padding:3px 10px;font-size:12px;color:var(--ink2);cursor:pointer;font-family:inherit}
+  .chip.on{background:var(--ink);border-color:var(--ink);color:#fff}
+  .selbar{margin:0 14px 10px;border:1px solid var(--line);border-radius:8px;background:var(--rail);padding:7px 10px;font-size:11.5px;color:var(--ink2);display:flex;gap:6px;align-items:center}
+  .selbar b{color:var(--ink);font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+  .two>*{min-width:0}
+  .row{min-width:0}
+  @media (max-width:560px){.two{grid-template-columns:1fr}}
+  .kv{display:flex;justify-content:space-between;gap:12px;padding:5px 0;font-size:12px;border-bottom:1px solid var(--line)}
+  .kv:last-child{border-bottom:none}
+  .kv dt{color:var(--ink3)} .kv dd{margin:0;font-weight:500;text-align:right}
+  .toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--ink);color:#fff;font-size:12.5px;padding:8px 14px;border-radius:8px;opacity:0;pointer-events:none;transition:opacity .2s}
+  .toast.show{opacity:1}
+  .variant{display:none}.variant.on{display:block}
+  .desc{max-width:720px;background:#fff;border:1px solid var(--line2);border-radius:12px;padding:14px 16px;margin-top:14px;font-size:12.5px;color:var(--ink2)}
+  .desc b{color:var(--ink)}
+</style>
+</head>
+<body>
+<h1>文献面板（右侧「文献」页签）重构预览</h1>
+<p class="sub">静态预览，不修改应用代码。三种方案功能一致：路径输入 / 规则抽取 / LLM 抽取 / 抽取结果 / 已保存列表与确认 / 可抽取 PDF 点击回填。用截图中的真实文件名演示，点击 PDF 行会回填路径，确认按钮可点。</p>
+
+<div class="switcher" id="switcher">
+  <button data-v="a" class="on">A · 单列清单</button>
+  <button data-v="b">B · 主从双栏</button>
+  <button data-v="c">C · 卡片工作台（微调现行）</button>
+</div>
+
+<!-- ===================== A ===================== -->
+<section class="variant on" id="v-a">
+  <div class="frame">
+    <div class="tabs"><span>结果</span><span>样品</span><span>光谱</span><span>图表</span><span class="on">文献</span><span>知识库</span><span>批次</span><span>更多 ▾</span></div>
+    <div class="body">
+      <div class="card">
+        <h3>文献 PDF 抽取 <span class="badge">文献抽取</span></h3>
+        <div class="in">
+          <label class="lbl" for="a-path">PDF 路径（绝对路径，或拖入窗口上传）</label>
+          <input type="text" id="a-path" placeholder="选择下方 PDF，或粘贴绝对路径">
+          <div class="rowbtns">
+            <button class="btn" data-act="规则抽取">规则抽取</button>
+            <button class="btn primary" data-act="LLM 抽取">LLM 抽取</button>
+          </div>
+          <p class="note">规则抽取不花积分；LLM 抽取走已配置插件并标待审核，须人工核对原文页码。</p>
+        </div>
+      </div>
+      <div class="card">
+        <div class="chips">
+          <button class="chip on" data-filter="pending">待审核 · 1</button>
+          <button class="chip" data-filter="saved">已保存 · 2</button>
+          <button class="chip" data-filter="pdfs">可抽取 PDF · 40</button>
+        </div>
+        <div class="in" style="padding-top:8px">
+          <div class="list" id="a-list"></div>
+        </div>
+      </div>
+      <div class="card">
+        <h3>抽取结果</h3>
+        <div class="in"><p class="note" style="margin:0">抽取后，配方/性能字段、置信度与原文页码定位将显示在这里（与现行结果卡一致）。</p></div>
+      </div>
+    </div>
+  </div>
+  <div class="desc"><b>A · 单列清单</b>：路径与按钮置顶；待审核 / 已保存 / 全部 PDF 合成一个带计数筛选的列表，状态与确认在行内。最省空间、窄面板也好用；缺点是已保存与可选 PDF 不在同一屏。</div>
+</section>
+
+<!-- ===================== B ===================== -->
+<section class="variant" id="v-b">
+  <div class="frame">
+    <div class="tabs"><span>结果</span><span>样品</span><span>光谱</span><span>图表</span><span class="on">文献</span><span>知识库</span><span>批次</span><span>更多 ▾</span></div>
+    <div class="body">
+      <div class="two">
+        <div class="card">
+          <h3>可抽取 PDF <span class="badge">40</span></h3>
+          <div class="in">
+            <input type="text" id="b-search" placeholder="搜索文件名筛选…" aria-label="搜索 PDF">
+            <div class="list" id="b-list" style="margin-top:8px;max-height:300px"></div>
+          </div>
+        </div>
+        <div>
+          <div class="card">
+            <h3>抽取 <span class="badge">文献抽取</span></h3>
+            <div class="in">
+              <div style="font-size:12.5px;font-weight:500;word-break:break-all" id="b-selname">未选择文件</div>
+              <p class="note" id="b-selpath">点击左侧文件以回填路径；也可粘贴绝对路径：</p>
+              <input type="text" id="b-path" placeholder="PDF 绝对路径（或拖入窗口上传）" style="margin-top:8px">
+              <div class="rowbtns" style="flex-direction:column">
+                <button class="btn primary" data-act="LLM 抽取">LLM 抽取</button>
+                <button class="btn" data-act="规则抽取">规则抽取（不花积分）</button>
+              </div>
+              <p class="note">LLM 结果标待审核，须核对原文页码。</p>
+            </div>
+          </div>
+          <div class="card">
+            <h3>已保存抽取 <span class="badge">2</span></h3>
+            <div class="in" id="b-saved"></div>
+          </div>
+        </div>
+      </div>
+      <div class="card">
+        <h3>抽取结果</h3>
+        <div class="in"><p class="note" style="margin:0">字段、置信度与页码定位显示于此。</p></div>
+      </div>
+    </div>
+  </div>
+  <div class="desc"><b>B · 主从双栏</b>：左侧文件列表（可搜索筛选），右侧选中文件与抽取操作、已保存列表并排。面板加宽（640px+）时最顺手，40 篇文件不用滚动到底；窄面板自动堆叠。缺点是窄宽下需要上下滚动更多。</div>
+</section>
+
+<!-- ===================== C ===================== -->
+<section class="variant" id="v-c">
+  <div class="frame">
+    <div class="tabs"><span>结果</span><span>样品</span><span>光谱</span><span>图表</span><span class="on">文献</span><span>知识库</span><span>批次</span><span>更多 ▾</span></div>
+    <div class="body">
+      <div class="card">
+        <h3>文献 PDF 抽取 <span class="badge">文献抽取</span></h3>
+        <div class="in">
+          <div class="selbar" style="margin:0 0 10px">当前：<b id="c-selname">未选择（可从下方列表点选，或粘贴路径）</b></div>
+          <input type="text" id="c-path" placeholder="PDF 绝对路径（或拖入窗口上传）">
+          <div class="rowbtns">
+            <button class="btn" data-act="规则抽取">规则抽取</button>
+            <button class="btn primary" data-act="LLM 抽取">LLM 抽取</button>
+          </div>
+          <p class="note">规则抽取不花积分；LLM 抽取走已配置插件并标待审核，须人工核对原文页码。</p>
+        </div>
+      </div>
+      <div class="card">
+        <h3>抽取结果示例</h3>
+        <div class="in">
+          <dl style="margin:0">
+            <div class="kv"><dt>合成温度 / 时间</dt><dd>240 °C · 60 s</dd></div>
+            <div class="kv"><dt>配体</dt><dd>OA</dd></div>
+            <div class="kv"><dt>峰位 / FWHM / PLQY</dt><dd>530 nm / 24 nm / 92%</dd></div>
+            <div class="kv"><dt>置信度与定位</dt><dd>0.87 · p.4 原文句</dd></div>
+          </dl>
+        </div>
+      </div>
+      <div class="card">
+        <h3>已保存抽取 <span class="badge">2</span></h3>
+        <div class="in" id="c-saved"></div>
+      </div>
+      <div class="card">
+        <h3>可抽取 PDF <span class="badge">40</span></h3>
+        <div class="in"><div class="list" id="c-list"></div></div>
+      </div>
+    </div>
+  </div>
+  <div class="desc"><b>C · 卡片工作台（微调现行）</b>：保持现行四段顺序，加“当前文件”提示条、等宽按钮、结果字段示例。改动最小、学习成本最低；缺点是页面仍偏长。</div>
+</section>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const PDFS = [
+  "2026-11-04_Pure_blue_quantum_dot_light_emitting_diodes_with_minimal_efficiency_ro.pdf",
+  "2026-12-01_A_general_strategy_for_high_concentration_reabsorption_suppressed_quan.pdf",
+  "2026-12-09_Electronic_Spin_State_Dynamics_in_CdSe_Resolved_Using_Polarization_Dep.pdf",
+  "2026-12-11_Electro_absorption_in_CdSe_nanoplatelets.pdf",
+  "2026-12-14_Random_Walk_Fluorescence_Correlation_Spectroscopy_Reveals_Multiexciton.pdf",
+  "2026-12-15_Self_consistent_calculation_of_exciton_binding_energy_and_radiative_de_via_arXiv2612.017…pdf",
+  "2026_10_48550_arxiv_2610_41285_Quantifying_Blinking_Suppression_and_Probing_Its_Mechani.pdf",
+];
+const SAVED = [
+  {name:"2023_10_3390_nano13101695_Advances_in_S…Quantum_Dot_Light_E.pdf", status:"approved"},
+  {name:"2026-11-04_Pure_blue_quantum_dot_light_emitting_diodes_with_minimal_efficiency_ro.pdf", status:"pending"},
+];
+const ICON = '<svg class="ic" width="13" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg>';
+let toastTimer;
+function toast(msg){ const t=document.getElementById('toast'); t.textContent=msg; t.classList.add('show'); clearTimeout(toastTimer); toastTimer=setTimeout(()=>t.classList.remove('show'),1800); }
+
+function pdfRow(name, onPick){
+  const d=document.createElement('div'); d.className='row'; d.title=name;
+  d.innerHTML = ICON + '<span class="nm"></span>';
+  d.querySelector('.nm').textContent = name;
+  d.onclick = ()=>{ document.querySelectorAll('.row.sel').forEach(x=>x.classList.remove('sel')); d.classList.add('sel'); onPick(name); };
+  return d;
+}
+function savedRow(x){
+  const d=document.createElement('div'); d.className='row'; d.style.cursor='default';
+  d.innerHTML = ICON + '<span class="nm"></span><span class="status"></span>';
+  d.querySelector('.nm').textContent = x.name;
+  const st=d.querySelector('.status');
+  if(x.status==='approved'){ st.textContent='已确认'; }
+  else{
+    st.textContent='待审核';
+    const b=document.createElement('button'); b.className='confirm'; b.textContent='确认';
+    b.onclick=()=>{ st.textContent='已确认'; b.remove(); toast('已人工确认'); };
+    d.appendChild(b);
+  }
+  return d;
+}
+function fillSaved(el){ el.innerHTML=''; SAVED.forEach(x=>el.appendChild(savedRow(x))); }
+
+/* A */
+const aList=document.getElementById('a-list');
+function renderA(filter){
+  aList.innerHTML='';
+  if(filter==='pdfs'){ PDFS.forEach(n=>aList.appendChild(pdfRow(n, name=>{ document.getElementById('a-path').value='D:\\CdSe文献2016-2026\\'+name; }))); }
+  else{
+    SAVED.filter(x=> filter==='saved' ? true : x.status==='pending').forEach(x=>aList.appendChild(savedRow(x)));
+    if(filter==='pending' && !SAVED.some(x=>x.status==='pending')) aList.innerHTML='<p class="note">没有待审核项。</p>';
+  }
+}
+renderA('pending');
+document.querySelectorAll('#v-a .chip').forEach(c=>c.onclick=()=>{
+  document.querySelectorAll('#v-a .chip').forEach(x=>x.classList.remove('on')); c.classList.add('on'); renderA(c.dataset.filter);
+});
+
+/* B */
+const bList=document.getElementById('b-list');
+function renderB(q=''){
+  bList.innerHTML='';
+  PDFS.filter(n=>n.toLowerCase().includes(q.toLowerCase())).forEach(n=>bList.appendChild(pdfRow(n, name=>{
+    document.getElementById('b-path').value='D:\\CdSe文献2016-2026\\'+name;
+    document.getElementById('b-selname').textContent=name;
+  })));
+}
+renderB();
+document.getElementById('b-search').addEventListener('input', e=>renderB(e.target.value));
+fillSaved(document.getElementById('b-saved'));
+
+/* C */
+const cList=document.getElementById('c-list');
+PDFS.forEach(n=>cList.appendChild(pdfRow(n, name=>{
+  document.getElementById('c-path').value='D:\\CdSe文献2016-2026\\'+name;
+  document.getElementById('c-selname').textContent=name;
+})));
+fillSaved(document.getElementById('c-saved'));
+
+/* shared buttons */
+document.querySelectorAll('[data-act]').forEach(b=>b.onclick=()=>toast(b.dataset.act+'（预览演示）'));
+document.querySelectorAll('#switcher button').forEach(b=>b.onclick=()=>{
+  document.querySelectorAll('#switcher button').forEach(x=>x.classList.remove('on')); b.classList.add('on');
+  document.querySelectorAll('.variant').forEach(x=>x.classList.remove('on'));
+  document.getElementById('v-'+b.dataset.v).classList.add('on');
+});
+</script>
+</body>
+</html>
