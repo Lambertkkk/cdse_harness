@@ -7,7 +7,7 @@ export function PluginsPanel({ plugins, status }: { plugins: any[]; status: any 
   return (
     <div className="space-y-3">
       <Card title="模型服务商插件" right={<SourceChip s="domain_reference" />}>
-        <p className="m-0 mb-2 text-[10.5px] leading-relaxed text-[var(--color-ink-3)]">
+        <p className="m-0 mb-2 text-[11.5px] leading-relaxed text-[var(--color-ink-3)]">
           清单格式同 Witness：<code className="mono">plugin.json</code> 的 <code className="mono">provider</code>（baseURL/models/auth）。
           工作区 <code className="mono">.harness/plugins/</code> 或 <code className="mono">~/.cdse-harness/plugins/</code>。
           本机 Trae 登录经 DSH 的 Trae 插件，不直接读凭据。
@@ -26,7 +26,7 @@ export function PluginsPanel({ plugins, status }: { plugins: any[]; status: any 
                   </span>
                 )}
               </div>
-              {p.description && <div className="mt-1 text-[10.5px] leading-relaxed text-[var(--color-ink-3)]">{p.description}</div>}
+              {p.description && <div className="mt-1 text-[11.5px] leading-relaxed text-[var(--color-ink-3)]">{p.description}</div>}
               {p.provider && (
                 <div className="mono mt-1 truncate text-[10px] text-[var(--color-ink-3)]" title={p.provider.baseURL}>{p.provider.id} · {p.provider.baseURL}</div>
               )}

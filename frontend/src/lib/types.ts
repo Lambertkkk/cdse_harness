@@ -12,6 +12,8 @@ export type TaskResult = {
   kind: string; task: string; task_name: string; status: "need_info" | "done" | "error";
   slots?: Record<string, any>; missing?: string[]; question?: string; hint?: string;
   unit?: string; options?: string[]; optional?: boolean; filled?: { key: string; label: string; value: any; unit: string }[];
+  /** 追问槽位元数据：前端据此渲染卡内结构化输入（text/number/path），不必回聊天框手打 */
+  slot_key?: string; slot_kind?: string; slot_label?: string;
   deliverable?: Deliverable; error?: string;
 };
 export type Deliverable = {
@@ -22,7 +24,7 @@ export type Deliverable = {
               overlay?: string | null; caption?: string | null }[];
   sources?: { type: string; detail: string }[]; caveats?: string[];
 };
-export type Session = { id: string; title: string; turns: Turn[]; at: number };
+export type Session = { id: string; title: string; turns: Turn[]; at: number; pinned?: boolean };
 
 /** 欢迎页按「用户想干什么」分组，避免八个按钮平铺成一堆看不出差别的选项。 */
 

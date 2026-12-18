@@ -79,7 +79,7 @@ export function ZoomableImage({
               <img src={src} alt={alt}
                 style={scale > 1 ? { width: `${scale * 100}%`, maxWidth: "none" } : undefined}
                 className="mx-auto block h-auto max-w-full cursor-zoom-in rounded-[6px] border border-[var(--color-line)] bg-white" />
-              {scale > 1 && <div className="pt-2 text-center text-[10.5px] text-[var(--color-ink-3)]">双击恢复适配 · 也可直接滚动查看</div>}
+              {scale > 1 && <div className="pt-2 text-center text-[11.5px] text-[var(--color-ink-3)]">双击恢复适配 · 也可直接滚动查看</div>}
             </div>
 
             {(caption || (downloads && downloads.length > 0)) && (

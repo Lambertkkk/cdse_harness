@@ -63,7 +63,7 @@ export function NotebookPanel({ showToast }: { showToast: (m: string) => void })
               <div className="text-[var(--color-ink-3)]">{b.material} · {(b.ligands || []).map((l: any) => `${l.name} ${l.mmol}`).join(" / ")}</div>
             </div>
           ))}
-          {hits.note && <p className="m-0 text-[10.5px] text-[var(--color-ink-3)]">{hits.note}</p>}
+          {hits.note && <p className="m-0 text-[11.5px] text-[var(--color-ink-3)]">{hits.note}</p>}
         </Card>
       )}
       <Card title={`全部批次（${batches.length}）`}>

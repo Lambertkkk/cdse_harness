@@ -84,7 +84,11 @@ export function ResultsPanel({ turn, onOpenPanel }: { turn: Turn | null; onOpenP
         return null;
       })}
       {turn.tools.every((t) => !/(analyze_ligand|ligand_card|recommend_ligands|inverse_design|predict_recipe|material_info|spectra_fit|brus_size|evaluate_recipe_model|^model_|plot_data|digitize_trace|mechanism_diagram|ligand_discovery|ligand_packing_compare)/.test(t.name)) && tr ? (
-        <pre className="mono max-h-80 overflow-auto whitespace-pre-wrap rounded-lg border border-[var(--color-line)] bg-white p-2.5 text-[10.5px]">{JSON.stringify(tr, null, 2).slice(0, 3000)}</pre>
+        <div className="rounded-lg border border-[var(--color-line)] bg-white px-3 py-2.5 text-[12px] leading-relaxed text-[var(--color-ink-2)]">
+          <div className="mb-1 font-medium text-[var(--color-ink)]">本轮工具暂无结构化卡片</div>
+          <p className="m-0">已调用工具 <span className="mono">{turn.tools.map((t) => t.name).join("、")}</span>；
+          完整结果在对话中显示。需要结构化查看时，可用右栏对应面板（图表/样品/知识库等）打开同一产物。</p>
+        </div>
       ) : null}
     </div>
   );
@@ -109,8 +113,8 @@ export function EvidencePanel({ turn }: { turn: Turn | null }) {
           </div>
           <div className="text-[12px] font-medium leading-snug text-[var(--color-ink)]">{e.title || e.publication_number}</div>
           {(e.doi || e.paper_id) && (
-            e.doi ? <a className="mono text-[10.5px] text-[var(--color-teal)] hover:underline" href={`https://doi.org/${e.doi}`} target="_blank" rel="noreferrer">{e.doi}</a>
-                 : <span className="mono text-[10.5px] text-[var(--color-ink-3)]">{e.paper_id}</span>
+            e.doi ? <a className="mono text-[11.5px] text-[var(--color-teal)] hover:underline" href={`https://doi.org/${e.doi}`} target="_blank" rel="noreferrer">{e.doi}</a>
+                 : <span className="mono text-[11.5px] text-[var(--color-ink-3)]">{e.paper_id}</span>
           )}
           {e.snippet && <p className="m-0 mt-1 line-clamp-3 text-[11px] leading-relaxed text-[var(--color-ink-2)]">{e.snippet}</p>}
         </div>

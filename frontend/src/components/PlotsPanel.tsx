@@ -77,7 +77,7 @@ export function PlotsPanel({ showToast }: { showToast: (m: string) => void }) {
               </Button>
             ))}
           </div>
-          <div className="text-[10.5px] leading-relaxed text-[var(--color-ink-3)]">
+          <div className="text-[11.5px] leading-relaxed text-[var(--color-ink-3)]">
             数据文件（必填，Brus 曲线除外）：把真实实验 CSV 拖进窗口上传后填路径，如 data/uploads/PL.csv；未填将直接报错，不再用教学数据兜底。
           </div>
           <Input value={dataPath} onChange={(e) => setDataPath(e.target.value)}
@@ -154,7 +154,7 @@ export function PlotsPanel({ showToast }: { showToast: (m: string) => void }) {
                   <img src={assetUrl(it.png)} alt="" className="h-10 w-14 shrink-0 rounded-[4px] border border-[var(--color-line)] object-cover" />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-[12px] text-[var(--color-ink)]">{KINDS.find((k) => k.id === it.kind)?.label || it.kind || it.name}</span>
-                    <span className="block truncate text-[10.5px] text-[var(--color-ink-3)]">{new Date((it.created || 0) * 1000).toLocaleString()} · {fileName(it.png)}</span>
+                    <span className="block truncate text-[11.5px] text-[var(--color-ink-3)]">{new Date((it.created || 0) * 1000).toLocaleString()} · {fileName(it.png)}</span>
                   </span>
                 </button>
               </li>

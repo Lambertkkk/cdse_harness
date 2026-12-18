@@ -11,7 +11,7 @@
   --color-rail: #fafafa;
   --color-ink: #18181b;
   --color-ink-2: #52525b;
-  --color-ink-3: #a1a1aa;
+  --color-ink-3: #71717a; /* 加深以达标小字对比度（原 #a1a1aa 约 2.7:1，2026-12-18 审核 P1-4） */
   --color-line: #ededf0;
   --color-line-strong: #e4e4e7;
   --color-teal: #4f46e5;        /* accent (kept legacy var name) */
@@ -27,24 +27,6 @@
   --font-code: "Cascadia Mono", "JetBrains Mono", Consolas, "Courier New", monospace;
   --radius-card: 14px;
   --radius-ctl: 10px;
-}
-
-/* Cilo beam / thinking-orb 的配色变量（原配色由注册表 cssVars 提供）。
-   本项目只有一个靛蓝强调色，这里把 halo 调成同色系的低饱和版本，
-   其余三套保留作为 orb 的可选 paint。 */
-:root {
-  --beam-halo-1: oklch(0.62 0.19 260);
-  --beam-halo-2: oklch(0.66 0.16 285);
-  --beam-halo-3: oklch(0.72 0.12 310);
-  --beam-aurora-1: oklch(0.54 0.247 293);
-  --beam-aurora-2: oklch(0.609 0.111 221.7);
-  --beam-aurora-3: oklch(0.592 0.218 0.6);
-  --beam-ember-1: oklch(0.769 0.165 70.1);
-  --beam-ember-2: oklch(0.586 0.222 17.6);
-  --beam-ember-3: oklch(0.558 0.252 302.3);
-  --beam-mint-1: oklch(0.609 0.111 221.7);
-  --beam-mint-2: oklch(0.596 0.127 163.2);
-  --beam-mint-3: oklch(0.648 0.175 131.7);
 }
 
 html, body, #root { height: 100%; }

@@ -22,11 +22,11 @@ export const api = {
         chat: (question: string, plugin?: string, model?: string, sessionId?: string) =>
           request("/api/chat", { method: "POST", headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ question, plugin, model, session_id: sessionId }) }),
-        /** 流式对话（SSE）：onEvent 逐帧回调工具事件，resolve 为与 /api/chat 相同的完整响应。 */
+        /** 流式对话（SSE）：onEvent 逐帧回调工具事件，resolve 为与 /api/chat 相同的完整响应。signal 可中断（停止按钮）。 */
         chatStream: async (question: string, plugin: string | undefined, model: string | undefined,
-          sessionId: string | undefined, onEvent: (ev: any) => void): Promise<Json> => {
+          sessionId: string | undefined, onEvent: (ev: any) => void, signal?: AbortSignal): Promise<Json> => {
           const r = await fetch("/api/chat/stream", {
-            method: "POST", headers: { "Content-Type": "application/json" },
+            method: "POST", headers: { "Content-Type": "application/json" }, signal,
             body: JSON.stringify({ question, plugin, model, session_id: sessionId }),
           });
           if (!r.ok || !r.body) {

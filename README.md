@@ -258,17 +258,10 @@ python scripts/comsol-verify-thermal.py
 图形为**黑底白六边形轮廓**（与应用内六边形 logo 同款，用户指定；旧款发光核+轨道已弃用）。小尺寸略加粗描边，保证 16 px 任务栏图标可辨认。改设计后重跑该脚本即可，`vite build` 会经 `publicDir: build` 复制到 `dist`。
 桌面快捷方式（项目太多时删了重建）：`powershell -ExecutionPolicy Bypass -File scripts/create-desktop-shortcut.ps1`（纯 ASCII 脚本，目标为 `node_modules/electron/dist/electron.exe`）。
 
-## 对话界面（Cilo 动画组件 + 输入交互）
+## 对话界面（输入交互）
 
-「思考中」状态用了 [Cilo](https://cilo.sh) 的三个纯 React 组件（MIT，源码在 `frontend/src/components/cilo/`）：
-
-- `ThinkingOrb` —— 正在处理时在气泡旁显示点阵 orb（`state="working"`）
-- `Beam` —— 沿消息气泡边框跑一圈的流光（`edge="border"`）
-- `WorkingArc` —— 备用旋转弧（引入未用）
-
-**没有走 `npx shadcn add`**：Cilo 要求 shadcn + Base UI（`components.json` 的 style 以 `base-` 开头），本项目是 Radix + 自写 UI 组件、没有 `components.json`。这三个组件只依赖 React + `cn`，所以按源码引入；其余 Cilo 组件依赖 `@base-ui/react`，未引入。
-
-两处改动见 `components/cilo/README.md`：Tailwind 4.3.5 不生成 `animation-duration-*` / `paused` / `running` / `direction-reverse`，改成任意值写法（`[animation-duration:3.2s]` 等）；`--beam-*` 变量写在 `index.css`。
+「思考中」状态只用朴素的旋转 Loader + 工具行，不用装饰动画（2026-12-18 产品审核后删除 Cilo
+Beam/ThinkingOrb 共 1,291 行，与“纯白扁平”定位一致）。
 
 交互侧改动：
 

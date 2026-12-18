@@ -107,7 +107,7 @@ export function ElementsPanel({ showToast, onOpenLigand }: {
       <div className="space-y-2">
         <div className="flex items-baseline justify-between gap-2">
           <h3 className="m-0 text-[13px] font-semibold">元素周期表</h3>
-          <span className="shrink-0 text-[10.5px] text-[var(--color-ink-3)]">彩色 {curatedCount} 个 QD 相关元素</span>
+          <span className="shrink-0 text-[11.5px] text-[var(--color-ink-3)]">彩色 {curatedCount} 个 QD 相关元素</span>
         </div>
         <div className="relative">
           <Search size={12} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-[var(--color-ink-3)]" />
@@ -180,7 +180,7 @@ export function ElementsPanel({ showToast, onOpenLigand }: {
 
           {info.role && (
             <div>
-              <div className="mb-1 text-[10.5px] font-medium uppercase tracking-wide text-[var(--color-ink-3)]">QD 中的角色</div>
+              <div className="mb-1 text-[11.5px] font-medium uppercase tracking-wide text-[var(--color-ink-3)]">QD 中的角色</div>
               <p className="m-0 text-[13px] leading-relaxed text-[var(--color-ink-2)]">{info.role}</p>
             </div>
           )}
@@ -227,7 +227,7 @@ export function ElementsPanel({ showToast, onOpenLigand }: {
 
           {hits && (
             <div className="space-y-1.5">
-              <div className="text-[10.5px] font-medium text-[var(--color-ink-3)]">本地论文命中 {hits.length} 条（BM25＋全文合并，带页码优先）</div>
+              <div className="text-[11.5px] font-medium text-[var(--color-ink-3)]">本地论文命中 {hits.length} 条（BM25＋全文合并，带页码优先）</div>
               {hits.map((h, i) => (
                 <div key={h.id || i} className="rounded-[8px] border border-[var(--color-line)] bg-white px-2.5 py-2">
                   <div className="truncate text-[11.5px] font-medium" title={h.title}>{h.title}</div>

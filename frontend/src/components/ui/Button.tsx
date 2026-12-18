@@ -26,7 +26,7 @@ const buttonVariants = cva(
         danger: "text-[var(--color-ink-3)] hover:bg-[var(--color-danger-soft)] hover:text-[var(--color-danger)]",
       },
       size: {
-        xs: "h-6 px-2 text-[10.5px]",
+        xs: "h-6 px-2 text-[11.5px]",
         sm: "h-7 px-2.5 text-[11.5px]",
         md: "h-8 px-3 text-[12.5px]",
         lg: "h-9 px-4 text-[13px]",

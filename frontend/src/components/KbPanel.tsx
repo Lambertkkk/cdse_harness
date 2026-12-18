@@ -139,7 +139,7 @@ export function KbPanel({ kbStats, onRefresh, showToast }: { kbStats: any; onRef
     <div className="space-y-3">
       <div className="flex items-center justify-between">
         <h3 className="m-0 text-[13px] font-semibold">知识库</h3>
-        <div className="flex items-center gap-2 text-[10.5px] text-[var(--color-ink-3)]">
+        <div className="flex items-center gap-2 text-[11.5px] text-[var(--color-ink-3)]">
           <span>{kbStats?.n_docs ?? total} 条知识{kbStats?.papers?.n_papers ? ` · 本地论文 ${kbStats.papers.n_papers} 篇（${kbStats.papers.n_chunks} 切片）` : ""}</span>
           <Button variant="ghost" size="xs" onClick={reindex} title="重建 BM25 索引">
             <RotateCcw size={11} /> 重建索引
@@ -178,7 +178,7 @@ export function KbPanel({ kbStats, onRefresh, showToast }: { kbStats: any; onRef
           <FileText size={13} className="shrink-0 text-[var(--color-teal)]" />
           <div className="min-w-0 flex-1">
             <div className="text-[12px] font-medium">本地论文全文库</div>
-            <div className="truncate text-[10.5px] text-[var(--color-ink-3)]" title="D:\CdSe\CdSe文献2016-2026\文献PDF_2016-2026_OA">
+            <div className="truncate text-[11.5px] text-[var(--color-ink-3)]" title="D:\CdSe\CdSe文献2016-2026\文献PDF_2016-2026_OA">
               {kbStats?.papers?.n_papers
                 ? `已导入 ${kbStats.papers.n_papers} 篇 · ${kbStats.papers.n_chunks} 切片（可检索，带页码）`
                 : "扫描 D:\\CdSe\\CdSe文献2016-2026 的本地 PDF（约 947 篇）建全文索引"}
@@ -195,7 +195,7 @@ export function KbPanel({ kbStats, onRefresh, showToast }: { kbStats: any; onRef
               <span>{job?.done || 0}/{job?.total || "…"} · 新增 {job?.imported || 0} · 跳过 {job?.skipped || 0} · 切片 {job?.chunks || 0}</span>
             </div>
             {job?.current && <div className="truncate text-[10px] text-[var(--color-ink-3)]" title={job.current}>当前：{job.current}</div>}
-            {job?.error && <div className="text-[10.5px] text-[var(--color-danger)]">错误：{job.error}</div>}
+            {job?.error && <div className="text-[11.5px] text-[var(--color-danger)]">错误：{job.error}</div>}
           </div>
         )}
       </div>
@@ -223,7 +223,7 @@ export function KbPanel({ kbStats, onRefresh, showToast }: { kbStats: any; onRef
       {/* semantic search hits */}
       {hits && (
         <div className="space-y-2">
-          <div className="flex items-center justify-between text-[10.5px] text-[var(--color-ink-3)]">
+          <div className="flex items-center justify-between text-[11.5px] text-[var(--color-ink-3)]">
             <span>检索命中 {hits.length} 条（含本地论文全文）</span>
             <Button variant="ghost" size="xs" onClick={() => setHits(null)}>返回列表</Button>
           </div>
@@ -245,7 +245,7 @@ export function KbPanel({ kbStats, onRefresh, showToast }: { kbStats: any; onRef
       {/* doc list / editor */}
       {!hits && (
         <div className="space-y-1.5">
-          <div className="text-[10.5px] text-[var(--color-ink-3)]">{busy ? "加载中…" : `共 ${total} 条，显示 ${docs.length} 条`}</div>
+          <div className="text-[11.5px] text-[var(--color-ink-3)]">{busy ? "加载中…" : `共 ${total} 条，显示 ${docs.length} 条`}</div>
           {docs.length === 0 && !busy && <div className="py-6 text-center text-[12px] text-[var(--color-ink-3)]">该分类下没有内容</div>}
           {docs.map((d) => {
             const isEditing = editing === d.id;

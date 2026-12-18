@@ -68,7 +68,7 @@ export function CatalogPanel({ showToast }: { showToast: (m: string) => void }) 
 
   const number = (label: string, value: number | undefined, missing: boolean) => (
     <div className="rounded-[10px] border border-[var(--color-line)] px-3 py-2.5">
-      <div className="text-[10.5px] text-[var(--color-ink-3)]">{label}</div>
+      <div className="text-[11.5px] text-[var(--color-ink-3)]">{label}</div>
       <div className="mt-0.5 text-[19px] font-semibold tabular-nums text-[var(--color-ink)]">{value ?? "—"}</div>
       {missing && <div className="mt-0.5 text-[10px] text-[var(--color-amber)]">待补</div>}
     </div>
@@ -191,7 +191,7 @@ export function CatalogPanel({ showToast }: { showToast: (m: string) => void }) 
             {shownPapers.map((p) => (
               <li key={p.paper_key} className="rounded-[8px] px-2.5 py-2 hover:bg-[var(--color-rail)]">
                 <div className="text-[12px] leading-snug text-[var(--color-ink)]">{p.title || "（缺题名）"}</div>
-                <div className="mt-0.5 flex items-center gap-2 text-[10.5px] text-[var(--color-ink-3)]">
+                <div className="mt-0.5 flex items-center gap-2 text-[11.5px] text-[var(--color-ink-3)]">
                   <span>{p.year ?? "—"}</span>
                   {p.doi && <span className="mono truncate">{p.doi}</span>}
                   {p.state && p.state !== "candidate" && <span className="text-[var(--color-amber)]">{p.state}</span>}

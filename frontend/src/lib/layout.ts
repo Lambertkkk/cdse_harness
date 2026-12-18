@@ -5,10 +5,13 @@ export const RIGHT_W_MIN = 320;
 export function rightWidthMax(viewportWidth?: number, leftWidth = 228): number {
   const vw = viewportWidth ?? (typeof window !== "undefined" ? window.innerWidth : 1440);
   const avail = vw - leftWidth - 360;
-  return Math.max(420, Math.min(980, avail));
+  // 不设 420 地板：960 窗口下 avail=372，右栏上限就应是 372，否则中栏被顶穿（2026-12-18 审核 P1-3）
+  return Math.max(240, Math.min(980, avail));
 }
 export function clampRightWidth(w: number, viewportWidth?: number, leftWidth?: number): number {
-  return Math.round(Math.max(RIGHT_W_MIN, Math.min(rightWidthMax(viewportWidth, leftWidth), w || RIGHT_W_DEFAULT)));
+  const max = rightWidthMax(viewportWidth, leftWidth);
+  const min = Math.min(RIGHT_W_MIN, max); // 极窄窗口允许低于名义下限，保住中栏
+  return Math.round(Math.max(min, Math.min(max, w || RIGHT_W_DEFAULT)));
 }
 
 /** 各页签的建议最小宽（图/3D/表格类页面自动加宽；文本页保持紧凑）。 */

@@ -39,7 +39,7 @@ export function LiteraturePanel({ files, plugins, showToast }: { files: any[]; p
           <Button variant="accent" size="md" onClick={() => manual.trim() && run(manual.trim(), false)} disabled={busy || !manual.trim()}>规则抽取</Button>
           <Button variant="primary" size="md" onClick={() => manual.trim() && run(manual.trim(), true)} disabled={busy || !manual.trim()}>LLM 抽取</Button>
         </div>
-        <p className="m-0 mt-2 text-[10.5px] text-[var(--color-ink-3)]">规则抽取不花钱；LLM 抽取走已配置插件并标 pending，须人工核对原文页码。</p>
+        <p className="m-0 mt-2 text-[11.5px] text-[var(--color-ink-3)]">规则抽取不花钱；LLM 抽取走已配置插件并标 pending，须人工核对原文页码。</p>
       </Card>
       {res && <ExtractResult r={res} />}
       <Card title={`已保存抽取（${list.length}）`}>

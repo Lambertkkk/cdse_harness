@@ -8,8 +8,7 @@ import { InlineArtifacts } from "./ResultCards";
 import { ZoomableImage, plotAssetUrl } from "./ImageZoom";
 import { buildTimeline, hasTrace } from "../lib/trace";
 import { deliverableToMarkdown, downloadMarkdown } from "../lib/exportMd";
-import { ThinkingOrb } from "./cilo/thinking-orb/thinking-orb";
-import { Beam } from "./cilo/beam/beam";
+import { Input } from "./ui/Input";
 
 /** 欢迎页：只做简单引导——一句话标题 + 分组示例问题（文案越少越好）。 */
 const EXAMPLE_GROUPS: { label: string; items: string[] }[] = [
@@ -26,7 +25,7 @@ export function Welcome({ onPick, disabled }: { onPick: (q: string) => void; dis
       <div className="grid grid-cols-2 gap-2.5">
         {EXAMPLE_GROUPS.map((g) => (
           <section key={g.label} className="rounded-[12px] border border-[var(--color-line)] bg-white p-1.5">
-            <h2 className="m-0 px-1.5 pb-1 pt-0.5 text-[10.5px] font-medium tracking-[0.04em] text-[var(--color-ink-3)]">{g.label}</h2>
+            <h2 className="m-0 px-1.5 pb-1 pt-0.5 text-[11.5px] font-medium tracking-[0.04em] text-[var(--color-ink-3)]">{g.label}</h2>
             {g.items.map((q) => (
               <button key={q} disabled={disabled} onClick={() => onPick(q)}
                 className="group flex w-full items-center justify-between gap-2 rounded-[7px] px-1.5 py-1.5 text-left text-[12.5px] leading-snug text-[var(--color-ink-2)] transition-colors hover:bg-[var(--color-rail)] hover:text-[var(--color-ink)] disabled:opacity-50">
@@ -80,36 +79,42 @@ export function PendingTurn({ text, tools, think }: { text: string; tools?: Live
       )}
       <div
         aria-live="polite"
-        className="relative flex items-center gap-2.5 overflow-hidden rounded-[12px] border border-[var(--color-line)] bg-white px-3 py-2.5 text-[12px] text-[var(--color-ink-3)]"
+        className="flex items-center gap-2.5 rounded-[12px] border border-[var(--color-line)] bg-white px-3 py-2.5 text-[12px] text-[var(--color-ink-3)]"
       >
-        <Beam paint="halo" edge="border" shape="comet" active className="rounded-[12px]" />
-        <ThinkingOrb state={tools?.length ? "writing" : "searching"} detail="mini" paint="halo" className="size-4 shrink-0 text-[var(--color-teal)]" />
+        <Loader2 size={14} className="shrink-0 animate-spin text-[var(--color-teal)]" />
         <span>{tools?.length ? "正在汇总回答…" : "正在查询工具与知识库…"}</span>
+        <span className="ml-auto hidden sm:inline">点输入框旁的停止按钮可中断</span>
       </div>
     </div>
   );
 }
 
-export function TurnView({ turn, onPick, onOpenPanel, onSelect }: {
+export function TurnView({ turn, onPick, onOpenPanel, onSelect, onPickFile, selected }: {
   turn: Turn; onPick?: (v: string) => void; onOpenPanel?: (p: PanelId) => void;
-  /** 点击任意一轮 → 把该轮钉到右栏「结果/证据」页（不再只认最后一轮） */
+  /** 点任意一轮空白处 → 把该轮钉到右栏「结果/证据」页；卡片内按钮点击不冒泡钉选 */
   onSelect?: (t: Turn) => void;
+  /** 任务追问卡选文件：App 上传后以路径续答 */
+  onPickFile?: (f: File) => void;
+  selected?: boolean;
 }) {
   const [showTrace, setShowTrace] = useState(false);
   const timeline = buildTimeline(turn.events, turn.answer);
   const showTraceBtn = hasTrace(turn.events, turn.kbHits, turn.answer);
   return (
-    <div className="space-y-2.5" onClick={() => onSelect?.(turn)} title="点击本轮：把结果钉到右侧面板">
+    <div className={`space-y-2.5 rounded-[14px] ${selected ? "ring-2 ring-[var(--color-teal-line)]" : ""} ${onSelect ? "cursor-pointer" : ""}`}
+      onClick={() => onSelect?.(turn)} title={onSelect ? "点击本轮空白处：把结果钉到右侧面板" : undefined}>
       <div className="flex justify-end">
         <div className="max-w-[82%] rounded-[16px] rounded-br-[4px] bg-[#f4f4f5] px-3.5 py-2 text-[13px] text-[var(--color-ink)]">{turn.question}</div>
       </div>
-      {turn.task && <TaskCard t={turn.task} onPick={onPick} onOpenPanel={onOpenPanel} />}
+      {turn.task && <TaskCard t={turn.task} onPick={onPick} onOpenPanel={onOpenPanel} onPickFile={onPickFile} />}
       {turn.tools.length > 0 && (
         <div className="space-y-1">
           {turn.tools.map((t) => <ToolRow key={t.id} t={t} />)}
         </div>
       )}
-      <InlineArtifacts turn={turn} onOpenPanel={onOpenPanel} />
+      <div onClick={(e) => e.stopPropagation()}>
+        <InlineArtifacts turn={turn} onOpenPanel={onOpenPanel} />
+      </div>
       {turn.error && (
         <div className="rounded-[10px] border border-[#fecaca] bg-[var(--color-danger-soft)] px-3 py-2 text-[12px] text-[var(--color-danger)]">
           <div className="mb-0.5 flex items-center gap-1.5 font-medium"><AlertTriangle size={13} /> 调用失败</div>
@@ -121,7 +126,7 @@ export function TurnView({ turn, onPick, onOpenPanel, onSelect }: {
           <AnswerBlock text={turn.answer} />
         </div>
       )}
-      <div className="flex items-center gap-2 text-[10.5px] text-[var(--color-ink-3)]">
+      <div className="flex items-center gap-2 text-[11.5px] text-[var(--color-ink-3)]">
         <span>{turn.mode === "llm" ? "LLM" : turn.mode === "task" ? "任务流程" : turn.mode === "local" ? "本地工具" : "离线"}</span>
         {turn.model && <span>· {turn.model}</span>}
         {turn.elapsedMs != null && turn.elapsedMs > 3000 && <span>· {Math.round(turn.elapsedMs)} ms</span>}
@@ -149,7 +154,11 @@ export function TurnView({ turn, onPick, onOpenPanel, onSelect }: {
                     <div className="flex items-center gap-1.5">
                       <SourceChip s={h.source_type} />
                       <span className="min-w-0 flex-1 truncate text-[11.5px] font-medium text-[var(--color-ink)]" title={h.title}>{h.title}</span>
-                      {h.doi && <span className="mono shrink-0 truncate text-[10px] text-[var(--color-teal)]">{h.doi}</span>}
+                      {h.doi && (
+                        <a className="mono shrink-0 truncate text-[11px] text-[var(--color-teal)] hover:underline"
+                          href={`https://doi.org/${h.doi}`} target="_blank" rel="noreferrer"
+                          onClick={(e) => e.stopPropagation()} title="打开 DOI 原文页">{h.doi}</a>
+                      )}
                     </div>
                     {h.snippet && <p className="m-0 mt-1 line-clamp-2 text-[11px] leading-relaxed text-[var(--color-ink-2)]">{h.snippet}</p>}
                   </div>
@@ -173,7 +182,7 @@ export function TurnView({ turn, onPick, onOpenPanel, onSelect }: {
                   ? <AlertTriangle size={12} className="shrink-0 text-[var(--color-danger)]" />
                   : <Check size={12} className="shrink-0 text-[var(--color-ink-3)]" />}
                 <span className="shrink-0 font-medium text-[var(--color-ink-2)]">{TOOL_LABEL[e.name] || e.name}</span>
-                <span className="mono min-w-0 flex-1 truncate text-[10.5px] text-[var(--color-ink-3)]" title={e.args}>
+                <span className="mono min-w-0 flex-1 truncate text-[11.5px] text-[var(--color-ink-3)]" title={e.args}>
                   {e.ok === false ? "调用失败" : (e.summary || (e.args ? describeArgs(e.args) : ""))}
                 </span>
                 {e.durationMs != null && e.durationMs > 3000 && (
@@ -216,7 +225,7 @@ function AnswerBlock({ text }: { text: string }) {
       <div key={`t${key}`} className="my-1 rounded-lg border border-[var(--color-line)]">
         <Table>
           <TableHeader>
-            <TableRow className="text-[10.5px] uppercase tracking-wide text-[var(--color-ink-3)]">
+            <TableRow className="text-[11.5px] uppercase tracking-wide text-[var(--color-ink-3)]">
               {table[0].map((c, j) => <TableHead key={j} className="font-semibold"><Inline text={c} /></TableHead>)}
             </TableRow>
           </TableHeader>
@@ -322,11 +331,11 @@ function ToolRow({ t }: { t: ToolRun }) {
           <div className="mb-1 flex items-center gap-1.5 text-[10px] text-[var(--color-ink-3)]">
             <span className="mono">{t.name}</span><span>· 参数</span>
           </div>
-          <pre className="mono m-0 mb-2 overflow-x-auto whitespace-pre-wrap text-[10.5px] leading-relaxed text-[var(--color-ink-2)]">{t.args}</pre>
+          <pre className="mono m-0 mb-2 overflow-x-auto whitespace-pre-wrap text-[11.5px] leading-relaxed text-[var(--color-ink-2)]">{t.args}</pre>
           {t.result && (
             <>
               <div className="mb-1 text-[10px] text-[var(--color-ink-3)]">输出</div>
-              <pre className="mono m-0 max-h-52 overflow-auto whitespace-pre-wrap rounded bg-[var(--color-rail)] p-2 text-[10.5px] text-[var(--color-ink-2)]">{JSON.stringify(t.result, null, 2).slice(0, 4000)}</pre>
+              <pre className="mono m-0 max-h-52 overflow-auto whitespace-pre-wrap rounded bg-[var(--color-rail)] p-2 text-[11.5px] text-[var(--color-ink-2)]">{JSON.stringify(t.result, null, 2).slice(0, 4000)}</pre>
             </>
           )}
         </div>
@@ -347,7 +356,7 @@ function DeliverableCard({ d, onOpenPanel }: { d: Deliverable; onOpenPanel?: (p:
           return (
             <div key={i}>
               <div className="mb-1 flex items-center gap-2">
-                <span className="text-[10.5px] font-medium uppercase tracking-wide text-[var(--color-ink-3)]">{s.title}</span>
+                <span className="text-[11.5px] font-medium uppercase tracking-wide text-[var(--color-ink-3)]">{s.title}</span>
                 <SourceChip s="plot_artifact" />
                 {onOpenPanel && (
                   <Button variant="ghost" size="xs" onClick={() => onOpenPanel("plots")}
@@ -446,15 +455,19 @@ function DeliverableCard({ d, onOpenPanel }: { d: Deliverable; onOpenPanel?: (p:
   );
 }
 
-/** 任务卡：追问（缺信息）或成品。 */
-function TaskCard({ t, onPick, onOpenPanel }: { t: TaskResult; onPick?: (v: string) => void; onOpenPanel?: (p: PanelId) => void }) {
+/** 任务卡：追问（缺信息）或成品。追问优先卡内结构化输入（数值/文本/选文件），枚举才用按钮组。 */
+function TaskCard({ t, onPick, onOpenPanel, onPickFile }: {
+  t: TaskResult; onPick?: (v: string) => void; onOpenPanel?: (p: PanelId) => void;
+  onPickFile?: (f: File) => void;
+}) {
+  const [val, setVal] = useState("");
   if (t.status === "need_info") {
     return (
       <div className="flex overflow-hidden rounded-[12px] border border-[var(--color-line)] bg-white shadow-[0_1px_2px_rgba(24,24,27,0.04)]">
         {/* 左侧竖线标记「待确认」，取代胶囊徽章 */}
         <div className="w-[4px] shrink-0 bg-[var(--color-teal)]" />
         <div className="min-w-0 flex-1 px-3.5 py-3">
-          <div className="mb-2 flex items-baseline gap-2 text-[10.5px]">
+          <div className="mb-2 flex items-baseline gap-2 text-[11.5px]">
             <span className="font-medium text-[var(--color-ink-2)]">{t.task_name}</span>
             <span className="text-[var(--color-ink-3)]">待确认</span>
           </div>
@@ -470,8 +483,24 @@ function TaskCard({ t, onPick, onOpenPanel }: { t: TaskResult; onPick?: (v: stri
             ))}
           </div>
         )}
+        {onPick && (t.options || []).length === 0 && (
+          <form className="mt-2.5 flex items-center gap-2" onSubmit={(e) => { e.preventDefault(); if (val.trim()) { onPick(val.trim()); setVal(""); } }}>
+            {t.slot_kind === "path" && onPickFile ? (
+              <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-[10px] border border-[var(--color-line-strong)] bg-white px-3 py-2 text-[12.5px] text-[var(--color-ink-2)] hover:bg-[var(--color-rail)]">
+                选择文件上传
+                <input type="file" accept=".csv,.txt,.xlsx,.pdf" className="hidden"
+                  onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) onPickFile(f); }} />
+              </label>
+            ) : null}
+            <Input value={val} onChange={(e) => setVal(e.target.value)}
+              type={t.slot_kind === "number" ? "number" : "text"}
+              placeholder={t.slot_kind === "path" ? "或粘贴路径，如 data/uploads/PL.csv" : (t.slot_label ? `填写${t.slot_label}${t.unit ? `（${t.unit}）` : ""}` : "填写")}
+              className="min-w-0 flex-1" aria-label={t.slot_label || "任务输入"} />
+            <Button type="submit" variant="primary" size="md" disabled={!val.trim()}>发送</Button>
+          </form>
+        )}
         {(t.filled || []).length > 0 && (
-          <div className="mt-2.5 flex flex-wrap gap-x-3 gap-y-1 border-t border-[var(--color-line)] pt-2 text-[10.5px] text-[var(--color-ink-3)]">
+          <div className="mt-2.5 flex flex-wrap gap-x-3 gap-y-1 border-t border-[var(--color-line)] pt-2 text-[11.5px] text-[var(--color-ink-3)]">
             {t.filled!.map((f) => (
               <span key={f.key} className="after:ml-3 after:text-[var(--color-line-strong)] after:content-['·'] last:after:content-['']">
                 {f.label} <span className="font-medium text-[var(--color-ink-2)]">{String(f.value)}{f.unit}</span>

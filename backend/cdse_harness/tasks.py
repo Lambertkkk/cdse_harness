@@ -453,6 +453,9 @@ def advance(state, question, svc):
                 "missing": [m["key"] for m in miss],
                 "question": s.get("question") or f"请给出 {s['label']}",
                 "hint": s.get("hint"), "unit": s.get("unit"), "options": opts,
+                # slot_* 供前端渲染结构化输入（数值框/文本框/选文件），不再让用户在聊天框手打路径
+                "slot_key": s["key"], "slot_kind": s.get("kind") or "text",
+                "slot_label": s["label"],
                 "filled": _filled_view(state)}
 
     # 5) 可选槽位不再追问（手册交互原则：只为必填缺项打扰用户一次）
@@ -486,9 +489,11 @@ def advance(state, question, svc):
         return {"kind": "task", "task": task_key, "task_name": spec["name"],
                 "status": "need_info", "slots": dict(state["slots"]),
                 "missing": ["path"],
-                "question": "请给出要绘图的数据文件路径（真实实验 CSV）。可以先把文件拖进窗口上传，上传后把路径填在这里。",
+                "question": "请选择要绘图的数据文件（真实实验 CSV），或点下方选文件直接上传。",
                 "hint": "仓库内相对路径或白名单绝对路径。Brus 曲线不需要文件，直接说「画 Brus 曲线」即可。",
-                "unit": None, "options": [], "filled": _filled_view(state)}
+                "unit": None, "options": [], "slot_key": "path", "slot_kind": "path",
+                "slot_label": "数据文件",
+                "filled": _filled_view(state)}
 
     # 6) 齐了 → 跑流水线
     runner = {"target_peak": _run_target_peak, "ligand_screen": _run_ligand_screen,

@@ -65,7 +65,7 @@ export function Ligand3D({ smiles, headgroup, autoLoad = true }: { smiles?: stri
         </Button>
       ) : null}
       {started && mode === "surface" && (
-        <div className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[10.5px] text-[var(--color-ink-3)]">
+        <div className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11.5px] text-[var(--color-ink-3)]">
           <label className="flex items-center gap-1.5">
             配体数
             <Slider aria-label="配体数" min={2} max={16} step={1} value={nLig} onValueChange={setNLig} className="w-16" />
@@ -87,7 +87,7 @@ export function Ligand3D({ smiles, headgroup, autoLoad = true }: { smiles?: stri
             <span className="w-7 tabular-nums text-[var(--color-ink-2)]">{shell} Å</span>
           </label>
           <NativeSelect aria-label="壳层材料" value={shellMat} onChange={(e) => setShellMat(e.target.value)}
-            className="w-auto py-0.5 text-[10.5px]">
+            className="w-auto py-0.5 text-[11.5px]">
             {["ZnS", "CdS", "ZnSe"].map((m) => <option key={m} value={m}>{m}</option>)}
           </NativeSelect>
         </div>
@@ -124,8 +124,8 @@ export function Ligand3D({ smiles, headgroup, autoLoad = true }: { smiles?: stri
             <Suspense fallback={<div className="grid place-items-center rounded-[10px] border border-[var(--color-line)] bg-[var(--color-rail)] text-[11px] text-[var(--color-ink-3)]" style={{ height: 520 }}>加载 3D 引擎…</div>}>
               <MoleculeViewer atoms={data.atoms} bonds={data.bonds} core={data.core} shell={data.shell} height={520} />
             </Suspense>
-            {data.warning && <p className="m-0 mt-2 text-[10.5px] leading-relaxed text-[var(--color-amber)]">{data.warning}</p>}
-            <p className="m-0 mt-1 text-[10.5px] text-[var(--color-ink-3)]">拖拽旋转 · 滚轮缩放 · 本图为 RDKit 构象/几何摆放，非 DFT 结合能结论。</p>
+            {data.warning && <p className="m-0 mt-2 text-[11.5px] leading-relaxed text-[var(--color-amber)]">{data.warning}</p>}
+            <p className="m-0 mt-1 text-[11.5px] text-[var(--color-ink-3)]">拖拽旋转 · 滚轮缩放 · 本图为 RDKit 构象/几何摆放，非 DFT 结合能结论。</p>
           </DialogContent>
         )}
       </Dialog>
@@ -141,7 +141,7 @@ export function LigandResult({ r, inline }: { r: any; inline?: boolean }) {
         <div className="text-[30px] font-semibold leading-none text-[var(--color-teal)]">{c.score ?? "—"}<span className="ml-0.5 text-[12px] font-normal text-[var(--color-ink-3)]">/100</span></div>
         <div className="flex-1">
           <Progress value={c.score ?? 0} label="COC 相容性初筛分" />
-          <div className="mt-1 text-[10.5px] text-[var(--color-ink-3)]">{c.matrix} 初筛 · {c.grade} 级 · 非实测性能</div>
+          <div className="mt-1 text-[11.5px] text-[var(--color-ink-3)]">{c.matrix} 初筛 · {c.grade} 级 · 非实测性能</div>
         </div>
       </div>
       <dl className="grid grid-cols-2 gap-x-3 gap-y-1 text-[11.5px]">
@@ -164,7 +164,7 @@ export function LigandResult({ r, inline }: { r: any; inline?: boolean }) {
       ))}
       {(r.evidence?.results || []).slice(0, 3).map((e: any, i: number) => e.doi && (
         <a key={`d${i}`} href={`https://doi.org/${e.doi}`} target="_blank" rel="noreferrer"
-          className="mono block truncate text-[10.5px] text-[var(--color-teal)] hover:underline">{e.doi}</a>
+          className="mono block truncate text-[11.5px] text-[var(--color-teal)] hover:underline">{e.doi}</a>
       ))}
       <Ligand3D smiles={d.smiles} headgroup={d.headgroup} autoLoad={!inline} />
     </Card>
@@ -187,7 +187,7 @@ export function RankingResult({ r }: { r: any }) {
           </div>
         ))}
       </div>
-      {r.disclaimer && <p className="m-0 mt-2 text-[10.5px] leading-relaxed text-[var(--color-ink-3)]">{r.disclaimer}</p>}
+      {r.disclaimer && <p className="m-0 mt-2 text-[11.5px] leading-relaxed text-[var(--color-ink-3)]">{r.disclaimer}</p>}
     </Card>
     {rows.length >= 2 && (
       <LigandCompareCard title="两两对比（初筛口径）"
@@ -217,7 +217,7 @@ export function InverseResult({ r }: { r: any }) {
           </tbody>
         </table>
       </div>
-      {r.note && <p className="m-0 mt-2 text-[10.5px] leading-relaxed text-[var(--color-ink-3)]">{r.note}</p>}
+      {r.note && <p className="m-0 mt-2 text-[11.5px] leading-relaxed text-[var(--color-ink-3)]">{r.note}</p>}
     </Card>
   );
 }
@@ -236,7 +236,7 @@ export function PredictResult({ r }: { r: any }) {
         ))}
       </div>
       {(r.warnings || []).map((w: string, i: number) => (
-        <div key={i} className="mt-2 flex gap-1.5 text-[10.5px] leading-relaxed text-[var(--color-amber)]"><AlertTriangle size={12} className="mt-0.5 shrink-0" />{w}</div>
+        <div key={i} className="mt-2 flex gap-1.5 text-[11.5px] leading-relaxed text-[var(--color-amber)]"><AlertTriangle size={12} className="mt-0.5 shrink-0" />{w}</div>
       ))}
     </Card>
   );
@@ -284,7 +284,7 @@ export function ModelResult({ r }: { r: any }) {
   const met = r.metrics?.cv || r.metrics?.holdout || {};
   return (
     <Card title={isAuto ? `自动建模 · ${r.target}` : `模型训练 · ${r.target}`} right={<SourceChip s="model_prediction" />}>
-      <div className="mono text-[10.5px] text-[var(--color-ink-3)]">{isAuto ? r.best_model_id : r.model_id} · {isAuto ? r.best_model_type : r.model_type}</div>
+      <div className="mono text-[11.5px] text-[var(--color-ink-3)]">{isAuto ? r.best_model_id : r.model_id} · {isAuto ? r.best_model_type : r.model_type}</div>
       {isAuto ? (
         <div className="mt-2 space-y-1">
           {(r.results || []).map((x: any) => (
@@ -323,7 +323,7 @@ export function ModelPredictResult({ r }: { r: any }) {
       <Card title="下一批实验建议" right={<SourceChip s="model_prediction" />}>
         <div className="space-y-1">
           {(r.candidates || []).map((c: any, i: number) => (
-            <div key={i} className="rounded-md bg-white px-2 py-1.5 text-[10.5px]">
+            <div key={i} className="rounded-md bg-white px-2 py-1.5 text-[11.5px]">
               <div className="flex justify-between">
                 <span className="font-medium">{i + 1}. {c.predicted_mean} ± {c.predicted_std}</span>
                 <span className="text-[var(--color-ink-3)]">acq {c.acquisition}</span>
@@ -343,7 +343,7 @@ export function ModelPredictResult({ r }: { r: any }) {
       <div className="text-[24px] font-semibold text-[var(--color-teal)]">
         {p.mean ?? "—"}<span className="ml-1 text-[12px] font-normal text-[var(--color-ink-3)]">± {p.std}</span>
       </div>
-      <div className="mt-1 text-[10.5px] text-[var(--color-ink-3)]">95% 近似区间 {p.interval_approx_95?.join(" ~ ")} · n={r.n_train}</div>
+      <div className="mt-1 text-[11.5px] text-[var(--color-ink-3)]">95% 近似区间 {p.interval_approx_95?.join(" ~ ")} · n={r.n_train}</div>
       {(r.warnings || []).map((w: string, i: number) => (
         <p key={i} className="m-0 mt-1.5 text-[10px] leading-relaxed text-[var(--color-amber)]">{w}</p>
       ))}
@@ -361,7 +361,7 @@ export function BrusResult({ r }: { r: any }) {
         <Row k="me / mh / ε" v={`${p.me} / ${p.mh} / ${p.eps}`} />
         <Row k="体相带隙" v={`${p.bulk_gap_ev} eV`} />
       </dl>
-      {r.note && <p className="m-0 mt-2 text-[10.5px] leading-relaxed text-[var(--color-ink-3)]">{r.note}</p>}
+      {r.note && <p className="m-0 mt-2 text-[11.5px] leading-relaxed text-[var(--color-ink-3)]">{r.note}</p>}
     </Card>
   );
 }
@@ -370,7 +370,7 @@ export function EvalResult({ r }: { r: any }) {
   const t = r.targets || {};
   return (
     <Card title="配方模型评测" right={<SourceChip s="evaluation_metric" />}>
-      <div className="mb-2 text-[10.5px] text-[var(--color-ink-3)]">{r.dataset}</div>
+      <div className="mb-2 text-[11.5px] text-[var(--color-ink-3)]">{r.dataset}</div>
       <div className="grid grid-cols-2 gap-2">
         <Stat label="Peak MAE" value={`${t.Peak_nm?.mae ?? "—"} nm`} />
         <Stat label="FWHM MAE" value={`${t.FWHM_nm?.mae ?? "—"} nm`} />
@@ -389,11 +389,11 @@ export function ExtractResult({ r }: { r: any }) {
         ))}
       </dl>
       <div className="mt-2 flex items-center justify-between">
-        <span className="text-[10.5px] text-[var(--color-ink-3)]">置信度 {r.confidence} · {r.status}</span>
+        <span className="text-[11.5px] text-[var(--color-ink-3)]">置信度 {r.confidence} · {r.status}</span>
         <span className="rounded border border-[var(--color-amber)]/40 bg-[var(--color-amber-soft)] px-1.5 py-0.5 text-[10px] text-[var(--color-amber)]">待人工确认</span>
       </div>
       {(r.evidence || []).slice(0, 3).map((x: any, i: number) => (
-        <div key={i} className="mt-1.5 rounded bg-white px-2 py-1.5 text-[10.5px] text-[var(--color-ink-2)]">
+        <div key={i} className="mt-1.5 rounded bg-white px-2 py-1.5 text-[11.5px] text-[var(--color-ink-2)]">
           <span className="mono text-[var(--color-ink-3)]">p.{x.page} · {x.field}</span> — {String(x.text || "").slice(0, 140)}
         </div>
       ))}
@@ -436,7 +436,7 @@ export function PlotToolCard({ t, onOpenPanel }: { t: ToolRun; onOpenPanel?: (p:
       <div className="p-3.5">
         <ZoomableImage src={src} alt={r.caption || title} caption={r.caption} downloads={downloads} />
         {(r.warnings || []).slice(0, 2).map((w: string, i: number) => (
-          <p key={i} className="m-0 mt-2 text-[10.5px] leading-relaxed text-[var(--color-amber)]">{w}</p>
+          <p key={i} className="m-0 mt-2 text-[11.5px] leading-relaxed text-[var(--color-amber)]">{w}</p>
         ))}
       </div>
     </div>
@@ -482,7 +482,7 @@ export function LigandCompareCard({ items, title = "配体两两对比" }: { ite
           {summary.map((s, i) => <p key={i} className="m-0 text-[11px] leading-relaxed text-[var(--color-ink-2)]">· {s}</p>)}
         </div>
       )}
-      <p className="m-0 mt-2 text-[10.5px] leading-relaxed text-[var(--color-amber)]">
+      <p className="m-0 mt-2 text-[11.5px] leading-relaxed text-[var(--color-amber)]">
         初筛分为启发式代理（非实测）；截面/间距/覆盖率仅几何量，不代表钝化效果或结合能——最终以实验或 DFT 为准。
       </p>
     </Card>
@@ -530,14 +530,14 @@ export function DiscoveryResult({ r }: { r: any }) {
       </div>
       {(r.principles || []).length > 0 && (
         <div className="mt-3 space-y-1.5 border-t border-[var(--color-line)] pt-2.5">
-          <div className="text-[10.5px] font-medium uppercase tracking-wide text-[var(--color-ink-3)]">设计原则（统计检验）</div>
+          <div className="text-[11.5px] font-medium uppercase tracking-wide text-[var(--color-ink-3)]">设计原则（统计检验）</div>
           {(r.principles || []).map((p: any, i: number) => {
             const v = VERDICT_ZH[p.verdict] || { label: p.verdict, variant: "neutral" as const };
             return (
               <div key={i} className="flex flex-wrap items-center gap-1.5 text-[11.5px]">
                 <Badge variant={v.variant}>{v.label}</Badge>
                 <span className="font-medium">{p.id}</span>
-                <span className="mono min-w-0 flex-1 truncate text-[10.5px] text-[var(--color-ink-2)]" title={p.smarts}>{p.smarts}</span>
+                <span className="mono min-w-0 flex-1 truncate text-[11.5px] text-[var(--color-ink-2)]" title={p.smarts}>{p.smarts}</span>
                 <span className="shrink-0 tabular-nums text-[var(--color-ink-3)]">
                   {p.p_value != null ? `p=${p.p_value}，Δ=${p.delta ?? "—"}` : "样本不足"}（含 {p.n_with ?? 0} / 不含 {p.n_without ?? 0}）
                 </span>
@@ -546,7 +546,7 @@ export function DiscoveryResult({ r }: { r: any }) {
           })}
         </div>
       )}
-      {r.warning && <p className="m-0 mt-2.5 text-[10.5px] leading-relaxed text-[var(--color-amber)]">{r.warning}</p>}
+      {r.warning && <p className="m-0 mt-2.5 text-[11.5px] leading-relaxed text-[var(--color-amber)]">{r.warning}</p>}
       {r.log && (
         <p className="mono m-0 mt-1 truncate text-[10px] text-[var(--color-ink-3)]" title={r.log}>
           日志：data/discovery_runs/{String(r.log).split(/[\\/]/).pop()}

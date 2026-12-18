@@ -155,7 +155,7 @@ function PackingCompare() {
       {rows.length > 0 && (
         <div className="mt-2 flex flex-wrap gap-1.5">
           {rows.map((r) => (
-            <span key={r.smiles} className="inline-flex items-center gap-1 rounded-[6px] bg-[var(--color-rail)] px-1.5 py-0.5 text-[10.5px] text-[var(--color-ink-2)]">
+            <span key={r.smiles} className="inline-flex items-center gap-1 rounded-[6px] bg-[var(--color-rail)] px-1.5 py-0.5 text-[11.5px] text-[var(--color-ink-2)]">
               {r.name || r.smiles.slice(0, 10)}
               <Button variant="danger" size="icon-sm" className="h-5 w-5" aria-label={`移除 ${r.name || ""}`}
                 onClick={() => setRows((p) => p.filter((x) => x.smiles !== r.smiles))}>×</Button>
@@ -163,13 +163,13 @@ function PackingCompare() {
           ))}
         </div>
       )}
-      <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[10.5px] text-[var(--color-ink-3)]">
+      <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11.5px] text-[var(--color-ink-3)]">
         <label className="flex items-center gap-1.5">
           壳厚
           <Slider aria-label="壳厚" min={0} max={12} step={1} value={shell} onValueChange={setShell} className="w-14" />
           <span className="w-6 tabular-nums text-[var(--color-ink-2)]">{shell} Å</span>
         </label>
-        <NativeSelect aria-label="壳层材料" value={mat} onChange={(e) => setMat(e.target.value)} className="w-auto py-0.5 text-[10.5px]">
+        <NativeSelect aria-label="壳层材料" value={mat} onChange={(e) => setMat(e.target.value)} className="w-auto py-0.5 text-[11.5px]">
           {["ZnS", "CdS", "ZnSe"].map((m) => <option key={m}>{m}</option>)}
         </NativeSelect>
         <label className="flex items-center gap-1.5">
@@ -181,7 +181,7 @@ function PackingCompare() {
           {busy ? "对比中" : "对比"}
         </Button>
       </div>
-      {err && <p className="m-0 mt-2 text-[10.5px] text-[var(--color-danger)]">{err}</p>}
+      {err && <p className="m-0 mt-2 text-[11.5px] text-[var(--color-danger)]">{err}</p>}
       {res && (
         <div className="mt-2 overflow-x-auto">
           <Table className="text-[11px]">
@@ -199,7 +199,7 @@ function PackingCompare() {
               {(res.rows || []).map((x: any, i: number) => (
                 <TableRow key={i} className="border-t border-[var(--color-line)]">
                   <TableCell className="px-1.5 py-1 font-medium text-[var(--color-ink-2)]" title={x.smiles}>{shortLigand(x, rows)}</TableCell>
-                  <TableCell className="px-1.5 py-1 text-[10.5px] text-[var(--color-ink-3)]">{x.headgroup || "—"}</TableCell>
+                  <TableCell className="px-1.5 py-1 text-[11.5px] text-[var(--color-ink-3)]">{x.headgroup || "—"}</TableCell>
                   <TableCell className="px-1.5 py-1 text-right">{x.area_A2 ?? "—"}</TableCell>
                   <TableCell className={`px-1.5 py-1 text-right ${x.crowded ? "text-[var(--color-danger)]" : ""}`}>{x.min_interligand_gap_A ?? "—"}</TableCell>
                   <TableCell className="px-1.5 py-1 text-right">{x.coverage_fraction != null ? `${Math.round(x.coverage_fraction * 100)}%` : "—"}</TableCell>

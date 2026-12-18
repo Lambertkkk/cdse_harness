@@ -9,9 +9,9 @@ describe("right panel width clamping", () => {
     expect(clampRightWidth(0, 1600)).toBe(RIGHT_W_DEFAULT);
   });
   it("never exceeds the viewport-derived maximum on narrow windows", () => {
-    // 960px 窗口：可用上限 = 960 - 228(左栏) - 360(中栏最小) = 372
-    expect(rightWidthMax(960, 228)).toBe(420); // 下限保护 420
-    expect(clampRightWidth(900, 960, 228)).toBe(420);
+    // 960px 窗口：可用上限 = 960 - 228(左栏) - 360(中栏最小) = 372（2026-12-18 修正，不再被 420 地板顶穿）
+    expect(rightWidthMax(960, 228)).toBe(372);
+    expect(clampRightWidth(900, 960, 228)).toBe(372);
     expect(clampRightWidth(900, 1200, 228)).toBe(612);
   });
   it("gives more room when the left rail is collapsed", () => {

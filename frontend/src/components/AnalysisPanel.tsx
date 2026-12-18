@@ -77,7 +77,7 @@ export function AnalysisPanel({ showToast }: { showToast: (m: string) => void })
               <div className="text-[11px] text-[var(--color-ink-3)]">读图点为估计值（digitized），归一化曲线不给绝对 PLQY</div>
               {result.files?.overlay && (
                 <div className="mt-2">
-                  <div className="mb-1 text-[10.5px] font-medium text-[var(--color-ink-3)]">叠图校样（点击放大）</div>
+                  <div className="mb-1 text-[11.5px] font-medium text-[var(--color-ink-3)]">叠图校样（点击放大）</div>
                   <ZoomableImage src={plotAssetUrl(result.files.overlay)} alt="读图叠图校样"
                     downloads={result.files.csv ? [{ label: "CSV", href: plotAssetUrl(result.files.csv) }] : []} />
                 </div>
@@ -141,7 +141,7 @@ export function AnalysisPanel({ showToast }: { showToast: (m: string) => void })
           </div>
           {result?.files?.svg && (
             <div className="mt-3 border-t border-[var(--color-line)] pt-2.5">
-              <div className="mb-1 text-[10.5px] font-medium text-[var(--color-ink-3)]">机理图（点击放大，SVG 文字可编辑）</div>
+              <div className="mb-1 text-[11.5px] font-medium text-[var(--color-ink-3)]">机理图（点击放大，SVG 文字可编辑）</div>
               <ZoomableImage src={plotAssetUrl(result.files.svg)} alt="机理证据图"
                 downloads={[
                   { label: "SVG", href: plotAssetUrl(result.files.svg) },

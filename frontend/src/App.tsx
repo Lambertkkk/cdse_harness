@@ -3,6 +3,7 @@ import {
   Atom, BookOpen, Beaker, FlaskConical, FolderOpen, Gauge, Hexagon, Layers, Library,
   MessageSquarePlus, Plug, Search, Settings2, Sparkles, Thermometer, Upload, X, ChevronDown,
   CircleDot, Network, FileText, BarChart3, Loader2, ArrowUp, ArrowDown, PanelRight, PanelLeft, GripVertical, Paperclip,
+  Square, Pencil, Pin,
 } from "lucide-react";
 import { api } from "./lib/api";
 import { KbPanel } from "./components/KbPanel";
@@ -32,17 +33,16 @@ import { PANEL_MIN_WIDTH, RIGHT_W_DEFAULT, RIGHT_W_MIN, clampRightWidth, rightWi
 import type { PanelId, Session, ToolRun, Turn } from "./lib/types";
 
 /**
- * 右栏页签分级（产品角度）：高频证据链平铺（结果/证据/图表/样品/知识库/元素/结构），
- * 低频工作台收进「更多」（分析/模型/数据/光谱/文献/批次/插件）——14 个平铺必然横滚切字，
- * 平铺 7 个在 404px 默认宽下刚好放得下；程序化切页（出图/建模到达）仍可直达次级页。
+ * 右栏页签分级（2026-12-18 产品审核后升格）：专家主链平铺（结果/样品/光谱/图表/文献/知识库/批次），
+ * 低频/演示型收进「更多」（证据/分析/模型/数据/元素/结构/插件）。不再让光谱/文献/批次沉底。
  */
 const PANEL_TABS_PRIMARY: [PanelId, string][] = [
-  ["results", "结果"], ["evidence", "证据"], ["plots", "图表"], ["catalog", "样品"],
-  ["kb", "知识库"], ["elements", "元素"], ["structure", "结构"],
+  ["results", "结果"], ["catalog", "样品"], ["spectra", "光谱"], ["plots", "图表"],
+  ["literature", "文献"], ["kb", "知识库"], ["notebook", "批次"],
 ];
 const PANEL_TABS_SECONDARY: [PanelId, string][] = [
-  ["analysis", "分析"], ["models", "模型"], ["data", "数据"],
-  ["spectra", "光谱"], ["literature", "文献"], ["notebook", "批次"], ["plugins", "插件"],
+  ["evidence", "证据"], ["analysis", "分析"], ["models", "模型"], ["data", "数据"],
+  ["elements", "元素"], ["structure", "结构"], ["plugins", "插件"],
 ];
 const SECONDARY_LABEL: Partial<Record<PanelId, string>> = Object.fromEntries(PANEL_TABS_SECONDARY);
 
@@ -65,8 +65,11 @@ export function App() {
   const [models, setModels] = useState<any[]>([]);
   const [modelsBusy, setModelsBusy] = useState(false);
   const [plugin, setPlugin] = useState<string>("");
-  const [matrix, setMatrix] = useState("COC");
   const [question, setQuestion] = useState("");
+  const abortRef = useRef<AbortController | null>(null);
+  const queueRef = useRef<string | null>(null);
+  const [stagedFile, setStagedFile] = useState<File | null>(null);
+  const [dragOver, setDragOver] = useState(false);
   const [busy, setBusy] = useState(false);
   // 提交后先回显用户气泡与进行中状态，否则长请求期间界面完全没反应
   const [pending, setPending] = useState<{ text: string } | null>(null);
@@ -144,7 +147,7 @@ export function App() {
   useEffect(() => {
     api.health().then((h: any) => {
       if (!Array.isArray(h.features) || !h.features.includes("chat_stream_1")) {
-        showToast("本地服务是旧版本：流式输出与思维链不可用。请完全退出应用并重启后端（python -m cdse_harness.server 8777）后再试。", "error");
+        showToast("本地服务版本过旧，流式输出与思维链不可用。请完全退出 CdSe Research Harness 后重新打开（应用会自动拉起最新服务）。", "error");
       }
     }).catch(() => {});
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -265,8 +268,17 @@ export function App() {
 
   const ask = async (q?: string) => {
     const text = (q ?? question).trim();
-    if (!text || busy) return;
+    if (!text) return;
+    if (busy) { // 忙时排队：回答完成后由下方 effect 自动发送，不丢用户刚打完的问题
+      queueRef.current = text;
+      setQuestion("");
+      showToast("已排队（当前回答完成后发送；点停止可取消排队）");
+      return;
+    }
     setBusy(true);
+    const ctrl = new AbortController();
+    abortRef.current = ctrl;
+    let aborted = false;
     setPending({ text });
     setPendingTools([]);
     setPendingThink("");
@@ -293,8 +305,8 @@ export function App() {
         } else if (ev.type === "reasoning_delta" || ev.type === "message_delta") {
           setPendingThink((prev) => (prev + String(ev.delta || "")).slice(-4000));
         }
-      }).catch(async (e) => {
-        if (sawEvent) throw e;
+      }, ctrl.signal).catch(async (e) => {
+        if (ctrl.signal.aborted || sawEvent) throw e;
         return api.chat(text, plugin || undefined, model || undefined, sid);
       });
       const tools: ToolRun[] = (res.tool_results || []).map((t: any, i: number) => {
@@ -311,20 +323,59 @@ export function App() {
           .filter((e: any) => ["tool_call_start", "tool_call_end", "message_delta", "reasoning_delta", "rag_context"].includes(e.type))
           .map((e: any) => e.delta ? { ...e, delta: String(e.delta).slice(0, 2000) } : e) };
       persistTurn(sid, turn);
-      // 图/建模到达时：右栏自动加宽（手动调过则尊重用户）；图同时切到「图表」页省一次点击
-      const hasPlot = turn.task?.task === "plot"
-        || tools.some((t) => t.name === "plot_data" || t.result?.files?.png || t.result?.files?.svg || t.result?.files?.overlay);
-      const hasModel = turn.task?.task === "model_next"
-        || tools.some((t) => /^model_(train|auto|predict|suggest)$/.test(t.name));
-      if (hasPlot) { setRightCollapsed(false); openPanel("plots"); }
-      else if (hasModel) {
-        setRightCollapsed(false);
-        ensureRightWidth(560);
-        if (turn.task?.task === "model_next") setPanel("data");
-      }
+      // 不再自动切右栏页签/抢方向盘：图与建模卡已在对话内，点卡片按钮去右侧看（2026-12-18 审核 P0-6）
       api.status().then(setStatus).catch(() => {});
     } catch (e: any) {
+      aborted = ctrl.signal.aborted || e?.name === "AbortError";
       persistTurn(sid, { id: crypto.randomUUID(), question: text, mode: "llm", answer: "", tools: [],
+        error: aborted ? "已停止生成（本地工具可能已在后台完成，结果以工具文件为准）" : String(e?.message || e), at: Date.now() });
+      if (aborted) queueRef.current = null;
+    } finally {
+      if (abortRef.current === ctrl) abortRef.current = null;
+      setBusy(false);
+      setPending(null);
+      setPendingTools([]);
+      setPendingThink("");
+    }
+  };
+
+  const stopAsk = () => { queueRef.current = null; abortRef.current?.abort(); };
+
+  // 排队问题在本轮结束（busy 落回 false）后自动发送
+  useEffect(() => {
+    if (!busy && queueRef.current) {
+      const next = queueRef.current;
+      queueRef.current = null;
+      void ask(next);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [busy]);
+
+  /** 模型未配置时的本地确定性工具回答（不经模型，离线可用） */
+  const askLocal = async (q?: string) => {
+    const text = (q ?? question).trim();
+    if (!text || busy) return;
+    setBusy(true);
+    setPending({ text });
+    setPendingTools([]);
+    setPendingThink("");
+    setQuestion("");
+    let sid = activeId;
+    if (!sid) {
+      sid = crypto.randomUUID();
+      setSessions((prev) => [{ id: sid as string, title: text.slice(0, 22), turns: [], at: Date.now() }, ...prev]);
+      setActiveId(sid);
+    }
+    try {
+      const res = await api.local(text);
+      const tools: ToolRun[] = (res.tool_results || []).map((t: any, i: number) => ({
+        id: `local-${i}`, name: t.tool, args: JSON.stringify(t.arguments || {}),
+        ok: !(t.result && t.result.ok === false), summary: "", result: t.result,
+      }));
+      persistTurn(sid, { id: crypto.randomUUID(), question: text, mode: "local",
+        answer: res.answer || "", tools, at: Date.now() });
+    } catch (e: any) {
+      persistTurn(sid, { id: crypto.randomUUID(), question: text, mode: "local", answer: "", tools: [],
         error: String(e?.message || e), at: Date.now() });
     } finally {
       setBusy(false);
@@ -340,7 +391,7 @@ export function App() {
     if (r) {
       const saveErr = await api.litSave(r).then(() => null).catch((err) => String(err?.message || err));
       const kbErr = await api.kbAddPdf(path).then(() => null).catch((err) => String(err?.message || err));
-      setPanel("literature");
+      // 不再自动切到文献页抢方向盘：结果在对话/toast 里说明，用户自己点页签
       if (saveErr || kbErr) {
         showToast(`抽取完成但入库未全部成功${saveErr ? `（待审核保存失败：${saveErr}）` : ""}${kbErr ? `（知识库切片失败：${kbErr}）` : ""}`, "error");
       } else {
@@ -350,43 +401,95 @@ export function App() {
     }
   };
 
-  const ingestFile = async (f: File) => {
-    if (f.name.endsWith(".pdf")) {
-      const buf = await f.arrayBuffer();
-      const b64 = bytesToB64(buf);
-      const r = await api.uploadPdf(f.name, b64).catch((err) => { showToast(String(err)); return null; });
-      if (r) {
-        api.files().then((x) => setFiles(x.files || []));
-        await autoIngestPdf(r.path);
-      }
-    } else if (/\.(csv|txt|xlsx)$/i.test(f.name)) {
-      const r = await api.uploadSpectrum(f.name, bytesToB64(await f.arrayBuffer())).catch((err) => { showToast(String(err)); return null; });
-      if (r) { setPanel("spectra"); showToast(`光谱已上传：${f.name}`); api.files().then((x) => setFiles(x.files || [])); }
+  /** 仅上传并返回服务端路径（不抽取、不入库、不切页）。 */
+  const uploadOnly = async (f: File): Promise<string | null> => {
+    const b64 = bytesToB64(await f.arrayBuffer());
+    if (f.name.toLowerCase().endsWith(".pdf")) {
+      const r = await api.uploadPdf(f.name, b64).catch((err) => { showToast(String(err?.message || err), "error"); return null; });
+      if (r) api.files().then((x) => setFiles(x.files || [])).catch(() => {});
+      return r?.path || null;
+    }
+    if (/\.(csv|txt|xlsx)$/i.test(f.name)) {
+      const r = await api.uploadSpectrum(f.name, b64).catch((err) => { showToast(String(err?.message || err), "error"); return null; });
+      if (r) api.files().then((x) => setFiles(x.files || [])).catch(() => {});
+      return r?.path || null;
+    }
+    showToast(`不支持的文件类型：${f.name}（支持 PDF / CSV / TXT / XLSX）`, "error");
+    return null;
+  };
+
+  /** 拖拽/回形针只暂存，点 chip 确认后才执行（PDF：抽取入库；表格：上传并把路径填入输入框，用户可编辑后再发） */
+  const confirmStaged = async () => {
+    const f = stagedFile;
+    if (!f) return;
+    setStagedFile(null);
+    const path = await uploadOnly(f);
+    if (!path) return;
+    if (f.name.toLowerCase().endsWith(".pdf")) {
+      await autoIngestPdf(path);
     } else {
-      showToast(`不支持的文件类型：${f.name}（支持 PDF / CSV / TXT / XLSX）`, "error");
+      setQuestion((prev) => (prev.trim() ? `${prev.trim()} ${path}` : path));
+      showToast(`已上传并填入路径：${path}（可直接提问拟合/绘图/建模）`, "success");
+      inputRef.current?.focus();
     }
   };
 
-  const onDrop = async (e: React.DragEvent) => {
+  /** 任务追问卡选文件：上传后以路径续答当前任务 */
+  const handleTaskFile = (f: File) => {
+    void uploadOnly(f).then((path) => { if (path) void ask(path); });
+  };
+
+  const stageFile = (f: File) => {
+    if (!/\.(pdf|csv|txt|xlsx)$/i.test(f.name)) {
+      showToast(`不支持的文件类型：${f.name}（支持 PDF / CSV / TXT / XLSX）`, "error");
+      return;
+    }
+    setStagedFile(f);
+  };
+
+  const onDrop = (e: React.DragEvent) => {
     e.preventDefault();
+    setDragOver(false);
     const f = e.dataTransfer.files?.[0];
-    if (f) await ingestFile(f);
+    if (f) stageFile(f);
   };
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const visibleSessions = sessions.filter((s) => {
-    if (!(s.title || s.turns.length > 0 || s.id === activeId)) return false;
-    const q = sessionQuery.trim();
-    if (!q) return true;
-    return (s.title || "").includes(q) || s.turns.some((t) => t.question.includes(q));
-  });
+  const visibleSessions = sessions
+    .filter((s) => {
+      if (!(s.title || s.turns.length > 0 || s.id === activeId)) return false;
+      const q = sessionQuery.trim();
+      if (!q) return true;
+      return (s.title || "").includes(q) || s.turns.some((t) =>
+        t.question.includes(q) || (t.answer || "").includes(q) || (t.tools || []).some((x) => x.name.includes(q)));
+    })
+    .sort((a, b) => Number(b.pinned || false) - Number(a.pinned || false) || (b.at || 0) - (a.at || 0));
+
+  const renameSession = (id: string) => {
+    const s = sessions.find((x) => x.id === id);
+    const next = window.prompt("会话标题", s?.title || "");
+    if (next != null && next.trim()) {
+      setSessions((prev) => prev.map((x) => (x.id === id ? { ...x, title: next.trim() } : x)));
+    }
+  };
+  const togglePinSession = (id: string) => {
+    setSessions((prev) => prev.map((x) => (x.id === id ? { ...x, pinned: !x.pinned } : x)));
+  };
 
   const statusReady = status && !status.error;
 
   return (
     <TooltipProvider delayDuration={400} skipDelayDuration={200}>
-    <div className="flex h-full w-full flex-col overflow-hidden bg-[var(--color-canvas)] text-[var(--color-ink)]"
-         onDrop={onDrop} onDragOver={(e) => e.preventDefault()}>
+    <div className="relative flex h-full w-full flex-col overflow-hidden bg-[var(--color-canvas)] text-[var(--color-ink)]"
+         onDrop={onDrop}
+         onDragEnter={(e) => { e.preventDefault(); setDragOver(true); }}
+         onDragLeave={(e) => { if (e.currentTarget === e.target) setDragOver(false); }}
+         onDragOver={(e) => e.preventDefault()}>
+      {dragOver && (
+        <div className="pointer-events-none absolute inset-3 z-30 grid place-items-center rounded-[16px] border-2 border-dashed border-[var(--color-teal)] bg-white/80">
+          <div className="text-[14px] font-medium text-[var(--color-ink)]">松手暂存文件（不会自动入库，确认后再执行）</div>
+        </div>
+      )}
       {/* top bar —— 同时是自绘标题栏：整条可拖拽，控件区 no-drag */}
       <header className="titlebar flex h-14 shrink-0 items-center gap-3 bg-white pl-5 pr-0">
         <div className="flex items-center gap-2.5">
@@ -395,6 +498,7 @@ export function App() {
         </div>
         <div className="ml-2 h-5 w-px bg-[var(--color-line)]" />
         <div className="no-drag flex items-center gap-1">
+          {plugins.filter((p) => p.provider).length > 1 && (
           <Tip label="模型服务商插件">
             <Select value={plugin} onValueChange={setPlugin}>
               <SelectTrigger className="max-w-[170px]">
@@ -409,6 +513,7 @@ export function App() {
               </SelectContent>
             </Select>
           </Tip>
+          )}
           <Tip label="切换模型（与 DSH 同一 Trae 渠道）">
             <Select value={model} onValueChange={chooseModel}>
               <SelectTrigger className="max-w-[250px] font-medium text-[var(--color-ink)]">
@@ -418,18 +523,6 @@ export function App() {
                 {models.length === 0 && model && <SelectItem value={model}>{model}</SelectItem>}
                 {models.map((m) => (
                   <SelectItem key={m.id} value={m.id}>{m.name || m.id}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </Tip>
-          <Tip label="目标基质">
-            <Select value={matrix} onValueChange={setMatrix}>
-              <SelectTrigger>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {["COC", "COP", "PMMA", "PDMS_silicone", "aqueous", "toluene"].map((m) => (
-                  <SelectItem key={m} value={m}>{m}</SelectItem>
                 ))}
               </SelectContent>
             </Select>
@@ -461,6 +554,12 @@ export function App() {
         </div>
         <WindowControls />
       </header>
+      {!statusReady && (
+        <div className="flex shrink-0 items-center gap-3 border-b border-[#fecaca] bg-[var(--color-danger-soft)] px-5 py-2 text-[12.5px] text-[var(--color-danger)]" role="alert">
+          <span>后端状态读取失败：本地服务可能未启动或已退出。</span>
+          <Button variant="secondary" size="sm" onClick={() => { api.status().then(setStatus).catch((e) => showToast(`重试失败：${String(e?.message || e)}`, "error")); }}>重试</Button>
+        </div>
+      )}
 
       <div className="flex min-h-0 flex-1">
         {/* left rail：收起时为窄轨（展开按钮 + 新建 + 会话首字），给对话与图腾宽 */}
@@ -501,7 +600,7 @@ export function App() {
                 placeholder="搜索会话" aria-label="搜索会话" className="py-1.5 pl-8" />
             </div>
           </div>
-          <div className="px-4 pb-1 text-[10.5px] font-medium tracking-[0.06em] text-[var(--color-ink-3)]">会话</div>
+          <div className="px-4 pb-1 text-[11.5px] font-medium tracking-[0.06em] text-[var(--color-ink-3)]">会话</div>
           <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-2">
             {visibleSessions.length === 0 && (
               <div className="px-2.5 py-3 text-[12px] leading-relaxed text-[var(--color-ink-3)]">
@@ -510,9 +609,14 @@ export function App() {
             )}
             {visibleSessions.map((s) => (
               <div key={s.id}
-                className={`group mb-0.5 flex cursor-pointer items-center gap-2 rounded-[8px] px-2.5 py-[7px] text-[12.5px] transition-colors ${s.id === activeId ? "bg-[var(--color-teal-soft)] text-[var(--color-ink)]" : "text-[var(--color-ink-2)] hover:bg-[#f4f4f5]"}`}
+                className={`group mb-0.5 flex cursor-pointer items-center gap-1.5 rounded-[8px] px-2.5 py-[7px] text-[12.5px] transition-colors ${s.id === activeId ? "bg-[var(--color-teal-soft)] text-[var(--color-ink)]" : "text-[var(--color-ink-2)] hover:bg-[#f4f4f5]"}`}
                 onClick={() => { setActiveId(s.id); setLastTurn(s.turns[s.turns.length - 1] ?? null); }}>
+                {s.pinned && <Pin size={11} className="shrink-0 text-[var(--color-teal)]" aria-label="已置顶" />}
                 <span className="min-w-0 flex-1 truncate">{s.title || "新对话"}</span>
+                <Button variant="ghost" size="icon-sm" className="hidden group-hover:inline-flex"
+                  onClick={(e) => { e.stopPropagation(); togglePinSession(s.id); }} aria-label={s.pinned ? "取消置顶" : "置顶会话"} title={s.pinned ? "取消置顶" : "置顶"}><Pin size={11} /></Button>
+                <Button variant="ghost" size="icon-sm" className="hidden group-hover:inline-flex"
+                  onClick={(e) => { e.stopPropagation(); renameSession(s.id); }} aria-label="重命名会话" title="重命名"><Pencil size={11} /></Button>
                 <Button variant="danger" size="icon-sm" className="hidden group-hover:inline-flex"
                   onClick={(e) => { e.stopPropagation(); deleteSession(s.id); }} aria-label="删除会话"><X size={12} /></Button>
               </div>
@@ -529,8 +633,8 @@ export function App() {
             {(!active || active.turns.length === 0) && !pending ? (
               <Welcome onPick={(q) => ask(q)} disabled={busy} />
             ) : (
-              <div className="mx-auto max-w-[760px] space-y-7 pb-4">
-                {(active?.turns || []).map((t) => <TurnView key={t.id} turn={t} onPick={(v) => ask(v)} onOpenPanel={openPanel} onSelect={(tt) => setLastTurn(tt)} />)}
+              <div className="mx-auto max-w-[880px] space-y-7 pb-4">
+                {(active?.turns || []).map((t) => <TurnView key={t.id} turn={t} onPick={(v) => ask(v)} onOpenPanel={openPanel} onSelect={(tt) => setLastTurn(tt)} onPickFile={handleTaskFile} selected={lastTurn?.id === t.id} />)}
                 {pending && <PendingTurn text={pending.text} tools={pendingTools} think={pendingThink || undefined} />}
               </div>
             )}
@@ -546,11 +650,21 @@ export function App() {
 
           {/* composer */}
           <div className="shrink-0 px-6 pb-4 pt-1">
-            <div className="mx-auto max-w-[760px]">
+            <div className="mx-auto max-w-[880px]">
+              {stagedFile && (
+                <div className="mb-2 flex items-center gap-2 rounded-[10px] border border-[var(--color-teal-line)] bg-[var(--color-teal-soft)] px-3 py-2 text-[12.5px] text-[var(--color-ink)]">
+                  <Paperclip size={13} className="shrink-0 text-[var(--color-teal)]" />
+                  <span className="min-w-0 flex-1 truncate" title={stagedFile.name}>{stagedFile.name}（已暂存，未执行）</span>
+                  <Button variant="primary" size="sm" onClick={() => void confirmStaged()}>
+                    {stagedFile.name.toLowerCase().endsWith(".pdf") ? "抽取并入库" : "上传并填入路径"}
+                  </Button>
+                  <Button variant="ghost" size="icon-sm" onClick={() => setStagedFile(null)} aria-label="取消暂存文件"><X size={13} /></Button>
+                </div>
+              )}
               <div className="flex items-end gap-2 rounded-[16px] border border-[var(--color-line-strong)] bg-white p-2 shadow-[0_2px_10px_rgba(24,24,27,0.04)] transition-shadow focus-within:border-[var(--color-teal-line)] focus-within:shadow-[0_2px_14px_rgba(79,70,229,0.08)]">
                 <input ref={fileInputRef} type="file" accept=".pdf,.csv,.txt,.xlsx" className="hidden"
-                  onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void ingestFile(f); }} />
-                <Button variant="ghost" size="icon" className="h-9 w-9 shrink-0 rounded-[10px]" onClick={() => fileInputRef.current?.click()} aria-label="附加文件（PDF 入库 / 光谱 CSV）" title="附加 PDF（自动抽取入库）或光谱 CSV/TXT/XLSX（也可直接拖入窗口）">
+                  onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) stageFile(f); }} />
+                <Button variant="ghost" size="icon" className="h-9 w-9 shrink-0 rounded-[10px]" onClick={() => fileInputRef.current?.click()} aria-label="附加文件（先暂存，确认后再执行）" title="附加文件：先暂存，点确认后 PDF 才抽取入库、表格才上传（也可直接拖入窗口）">
                   <Paperclip size={15} />
                 </Button>
                 <textarea ref={inputRef} value={question}
@@ -564,13 +678,28 @@ export function App() {
                   }}
                   placeholder="输入问题，例如：分析油酸对 COC 的相容性"
                   className="field-sizing-content min-h-[44px] max-h-40 flex-1 resize-none bg-transparent px-2 py-2 text-[13.5px] leading-[1.5] outline-none placeholder:text-[var(--color-ink-3)]" />
-                <Button variant="primary" size="icon" className="h-9 w-9 rounded-[10px]" onClick={() => ask()} disabled={busy || !question.trim()} aria-label="发送">
-                  {busy ? <Loader2 size={15} className="animate-spin" /> : <ArrowUp size={15} strokeWidth={2.2} />}
-                </Button>
+                {busy ? (
+                  <Button variant="primary" size="icon" className="h-9 w-9 shrink-0 rounded-[10px]" onClick={stopAsk} aria-label="停止生成" title="停止生成（Enter 可排队下一问）">
+                    <Square size={13} fill="currentColor" />
+                  </Button>
+                ) : (
+                  <Button variant="primary" size="icon" className="h-9 w-9 shrink-0 rounded-[10px]" onClick={() => ask()} disabled={!question.trim()} aria-label="发送">
+                    <ArrowUp size={15} strokeWidth={2.2} />
+                  </Button>
+                )}
               </div>
-              <div className="mt-2 flex items-center justify-between px-1 text-[10.5px] text-[var(--color-ink-3)]">
-                <span>Enter 发送 · Shift+Enter 换行 · 拖入 PDF 入库</span>
-                <span>{model || "未选模型"} · Trae 积分</span>
+              <div className="mt-2 flex items-center justify-between px-1 text-[11.5px] text-[var(--color-ink-3)]">
+                <span>Enter 发送（忙时排队）· Shift+Enter 换行 · 拖入文件先暂存确认</span>
+                {llmInfo && !llmInfo.configured ? (
+                  <span className="inline-flex items-center gap-2">
+                    <span>模型未配置</span>
+                    <Button variant="secondary" size="xs" onClick={() => void askLocal()} disabled={busy || !question.trim()}>
+                      改用本地工具回答
+                    </Button>
+                  </span>
+                ) : (
+                  <span>{model || "未选模型"}</span>
+                )}
               </div>
             </div>
           </div>
@@ -580,7 +709,7 @@ export function App() {
         {!rightCollapsed && (
           <div role="separator" aria-orientation="vertical" aria-label="调整右侧面板宽度" aria-valuemin={RIGHT_W_MIN}
             aria-valuemax={rightWidthMax()} aria-valuenow={rightW} tabIndex={0}
-            title="拖拽调整右侧面板宽度（双击或 Home 复位；自动加宽在新图/建模到达时生效）"
+            title="拖拽调整右侧面板宽度（双击或 Home 复位到当前页签建议宽）"
             className="group/handle relative z-10 w-[7px] shrink-0 cursor-col-resize self-stretch outline-none"
             onPointerDown={(e) => {
               e.preventDefault();
@@ -632,7 +761,7 @@ export function App() {
               ))}
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <button aria-label="更多面板（分析/模型/数据/光谱/文献/批次/插件）"
+                  <button aria-label={`更多面板（${PANEL_TABS_SECONDARY.map(([, l]) => l).join("/")}）`}
                     className={`relative inline-flex shrink-0 items-center gap-1 px-2.5 pb-2.5 pt-3 text-[12px] transition-colors ${
                       SECONDARY_LABEL[panel] ? "font-medium text-[var(--color-ink)] after:absolute after:inset-x-2 after:bottom-0 after:h-[2px] after:rounded-full after:bg-[var(--color-teal)]"
                         : "text-[var(--color-ink-3)] hover:text-[var(--color-ink-2)]"}`}>
@@ -684,9 +813,6 @@ export function App() {
         )}
       </div>
       <Toaster />
-      {!statusReady && (
-        <div className="fixed bottom-5 right-5 text-[11px] text-[var(--color-danger)]">后端状态读取失败</div>
-      )}
     </div>
     </TooltipProvider>
   );

@@ -177,7 +177,7 @@ export function ModelingPanel({ showToast, onDone }: { showToast: (m: string) =>
           {(trained.feature_importance || []).length > 0 && (
             <div className="mt-2 space-y-1">
               {(trained.feature_importance || []).slice(0, 5).map((x: any) => (
-                <div key={x.feature} className="flex items-center gap-2 text-[10.5px]">
+                <div key={x.feature} className="flex items-center gap-2 text-[11.5px]">
                   <span className="w-24 shrink-0 truncate text-[var(--color-ink-3)]" title={x.feature}>{x.feature}</span>
                   <Progress value={Math.min(100, x.importance * 100)} className="flex-1" label={`特征重要性 ${x.feature}`} />
                   <span className="w-9 text-right text-[var(--color-ink-3)]">{(x.importance * 100).toFixed(0)}%</span>
@@ -196,7 +196,7 @@ export function ModelingPanel({ showToast, onDone }: { showToast: (m: string) =>
           <div className="space-y-1.5">
             {(trained.features || []).map((f: string) => (
               <div key={f} className="flex items-center gap-2">
-                <span className="w-[104px] shrink-0 truncate text-[10.5px] text-[var(--color-ink-3)]" title={f}>{f}</span>
+                <span className="w-[104px] shrink-0 truncate text-[11.5px] text-[var(--color-ink-3)]" title={f}>{f}</span>
                 <Input value={inputs[f] ?? ""} onChange={(e) => setInputs({ ...inputs, [f]: e.target.value })}
                   placeholder={catCols.has(f) ? "类别值" : "数值"}
                   className="min-w-0 flex-1 py-1 text-[11.5px]" aria-label={f} />
@@ -216,7 +216,7 @@ export function ModelingPanel({ showToast, onDone }: { showToast: (m: string) =>
               <div className="text-[15px] font-semibold tracking-tight">
                 {pred.prediction?.mean} <span className="text-[11px] font-normal text-[var(--color-ink-3)]">± {pred.prediction?.std}</span>
               </div>
-              <div className="mt-0.5 text-[10.5px] text-[var(--color-ink-3)]">
+              <div className="mt-0.5 text-[11.5px] text-[var(--color-ink-3)]">
                 95% 近似区间 {pred.prediction?.interval_approx_95?.join(" ~ ")} · {pred.target}
               </div>
               {(pred.warnings || []).map((w: string, i: number) => (
@@ -227,7 +227,7 @@ export function ModelingPanel({ showToast, onDone }: { showToast: (m: string) =>
           {sug && (
             <div className="mt-2 space-y-1">
               {(sug.candidates || []).map((c: any, i: number) => (
-                <div key={i} className="rounded-md bg-white px-2 py-1.5 text-[10.5px]">
+                <div key={i} className="rounded-md bg-white px-2 py-1.5 text-[11.5px]">
                   <div className="flex justify-between">
                     <span className="font-medium">{i + 1}. {c.predicted_mean} ± {c.predicted_std}</span>
                     <span className="text-[var(--color-ink-3)]">acq {c.acquisition}</span>
