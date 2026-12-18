@@ -88,7 +88,7 @@ export function PendingTurn({ text, tools, think }: { text: string; tools?: Live
       {think && (
         <div className="rounded-[10px] border border-[var(--color-line)] bg-white px-3 py-2">
           <div className="mb-1 text-[10px] font-medium uppercase tracking-wide text-[var(--color-ink-3)]">思考中</div>
-          <p className="m-0 max-h-32 overflow-hidden whitespace-pre-wrap text-[12px] leading-relaxed text-[var(--color-ink-2)]">{think}</p>
+          <p className="m-0 max-h-32 overflow-hidden whitespace-pre-wrap text-[12px] leading-relaxed text-[var(--color-ink-2)] [mask-image:linear-gradient(to_bottom,black_72%,transparent)]">{think}</p>
         </div>
       )}
       <div
@@ -356,12 +356,26 @@ function ToolRow({ t }: { t: ToolRun }) {
             <span className="mono">{t.name}</span><span>· 参数</span>
           </div>
           <pre className="mono m-0 mb-2 overflow-x-auto whitespace-pre-wrap text-[11.5px] leading-relaxed text-[var(--color-ink-2)]">{t.args}</pre>
-          {t.result && (
-            <>
-              <div className="mb-1 text-[10px] text-[var(--color-ink-3)]">输出</div>
-              <pre className="mono m-0 max-h-52 overflow-auto whitespace-pre-wrap rounded bg-[var(--color-rail)] p-2 text-[11.5px] text-[var(--color-ink-2)]">{JSON.stringify(t.result, null, 2).slice(0, 4000)}</pre>
-            </>
-          )}
+          {t.result && (() => {
+            const scalars = Object.entries(t.result).filter(([, v]) => ["string", "number", "boolean"].includes(typeof v)).slice(0, 8);
+            return (
+              <>
+                <div className="mb-1 text-[11px] font-medium text-[var(--color-ink-3)]">输出摘要</div>
+                {scalars.length > 0 ? (
+                  <dl className="m-0 space-y-0.5">
+                    {scalars.map(([k, v]) => (
+                      <div key={k} className="flex items-baseline justify-between gap-3 text-[11.5px]">
+                        <dt className="min-w-0 truncate text-[var(--color-ink-3)]">{k}</dt>
+                        <dd className="m-0 max-w-[60%] truncate font-medium tabular-nums text-[var(--color-ink-2)]" title={String(v)}>{String(v)}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                ) : (
+                  <p className="m-0 text-[11.5px] text-[var(--color-ink-3)]">结构化对象，完整结果见本轮卡片/回答，不在此倾倒原始 JSON。</p>
+                )}
+              </>
+            );
+          })()}
         </div>
       )}
     </div>

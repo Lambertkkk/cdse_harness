@@ -622,11 +622,11 @@ export function App() {
                     {(s.turns?.length ?? 0)} 轮{(s.at ? ` · ${new Date(s.at).toLocaleString("zh-CN", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" })}` : "")}
                   </span>
                 </span>
-                <Button variant="ghost" size="icon-sm" className="hidden group-hover:inline-flex"
+                <Button variant="ghost" size="icon-sm" className={s.id === activeId ? "inline-flex opacity-70 hover:opacity-100" : "hidden group-hover:inline-flex"}
                   onClick={(e) => { e.stopPropagation(); togglePinSession(s.id); }} aria-label={s.pinned ? "取消置顶" : "置顶会话"} title={s.pinned ? "取消置顶" : "置顶"}><Pin size={11} /></Button>
-                <Button variant="ghost" size="icon-sm" className="hidden group-hover:inline-flex"
+                <Button variant="ghost" size="icon-sm" className={s.id === activeId ? "inline-flex opacity-70 hover:opacity-100" : "hidden group-hover:inline-flex"}
                   onClick={(e) => { e.stopPropagation(); renameSession(s.id); }} aria-label="重命名会话" title="重命名"><Pencil size={11} /></Button>
-                <Button variant="danger" size="icon-sm" className="hidden group-hover:inline-flex"
+                <Button variant="danger" size="icon-sm" className={s.id === activeId ? "inline-flex opacity-70 hover:opacity-100" : "hidden group-hover:inline-flex"}
                   onClick={(e) => { e.stopPropagation(); deleteSession(s.id); }} aria-label="删除会话"><X size={12} /></Button>
               </div>
             ))}
@@ -706,9 +706,7 @@ export function App() {
                       改用本地工具回答
                     </Button>
                   </span>
-                ) : (
-                  <span>{model || "未选模型"}</span>
-                )}
+                ) : null}
               </div>
             </div>
           </div>

@@ -31,7 +31,7 @@ function CompactResult({ t, turn, onLocate }: { t: ToolRun; turn: Turn; onLocate
         {onLocate && <Button variant="ghost" size="xs" onClick={() => onLocate(turn)}>在对话中定位</Button>}
       </div>
       {line && <p className="m-0 mt-1 text-[11.5px] leading-relaxed text-[var(--color-ink-2)]">{line}</p>}
-      <p className="m-0 mt-1 text-[11.5px] text-[var(--color-ink-3)]">完整卡片在本轮对话中（避免与对话重复渲染）；图与宽表才在此放大。</p>
+      <p className="m-0 mt-1 text-[11.5px] text-[var(--color-ink-3)]">完整卡片在对话中；图与宽表在此放大。</p>
     </div>
   );
 }

@@ -331,11 +331,22 @@ export function ModelResult({ r }: { r: any }) {
       )}
       {(r.feature_importance || []).length > 0 && (
         <div className="mt-2.5">
-          <div className="mb-1 text-[11.5px] font-medium text-[var(--color-ink-2)]">特征重要性</div>
-          <dl className="space-y-1 text-[11.5px]">
-            {r.feature_importance.slice(0, 4).map((x: any) => (
-              <Row key={x.feature} k={x.feature} v={`${(x.importance * 100).toFixed(0)}%`} />
-            ))}
+          <div className="mb-1.5 text-[11.5px] font-medium text-[var(--color-ink-2)]">特征重要性</div>
+          <dl className="m-0 space-y-1">
+            {r.feature_importance.slice(0, 4).map((x: any) => {
+              const pct = Math.round((x.importance || 0) * 100);
+              return (
+                <div key={x.feature} className="flex items-center gap-2 text-[11.5px]">
+                  <dt className="w-28 shrink-0 truncate text-[var(--color-ink-3)]" title={x.feature}>{x.feature}</dt>
+                  <dd className="m-0 min-w-0 flex-1">
+                    <span className="block h-1.5 overflow-hidden rounded-full bg-[var(--color-rail)]">
+                      <span className="block h-full rounded-full bg-[var(--color-teal)]" style={{ width: `${Math.min(100, pct)}%` }} />
+                    </span>
+                  </dd>
+                  <span className="w-10 shrink-0 text-right font-medium tabular-nums text-[var(--color-ink-2)]">{pct}%</span>
+                </div>
+              );
+            })}
           </dl>
         </div>
       )}
