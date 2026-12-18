@@ -133,7 +133,7 @@ export function ModelingPanel({ showToast, onDone }: { showToast: (m: string) =>
           {files.filter((f) => f.role !== "corpus").length > 0 && (
             <optgroup label="数据集">
               {files.filter((f) => f.role !== "corpus").map((f) => (
-                <option key={f.path} value={f.path}>{f.name}</option>
+                <option key={f.path} value={f.path}>{f.synthetic ? `${f.name}（教学合成·不可作结论）` : f.name}</option>
               ))}
             </optgroup>
           )}
@@ -146,6 +146,11 @@ export function ModelingPanel({ showToast, onDone }: { showToast: (m: string) =>
           )}
           </NativeSelect>
         </label>
+        {files.find((f) => f.path === sel)?.synthetic && (
+          <p className="m-0 mt-1.5 text-[11.5px] leading-relaxed text-[var(--color-amber)]">
+            当前选择是教学合成示例（synthetic），仅供流程演示，不能用于科研结论。
+          </p>
+        )}
         {desc && (
           <div className="mt-3">
             <p className="m-0 text-[11.5px] tabular-nums text-[var(--color-ink-3)]">

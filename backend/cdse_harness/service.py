@@ -663,76 +663,18 @@ class HarnessService:
             self._sessions.pop(sid, None)
         return {"ok": True, "reset": sid}
 
-    def _advance_task(self, st, question, session_id, on_event=None):
-        """推进任务：要么追问，要么返回成品。"""
-        events = []
-        t0 = time.time()
-        self._emit(events, "turn_start", on_event=on_event, prompt=question)
-        ts = st["task_state"]
-        self._emit(events, "task_step", on_event=on_event, task=ts["task"],
-                   name=tasks.TASKS[ts["task"]]["name"], stage="detect")
-        out = tasks.advance(ts, question, self)
-        st["updated_at"] = time.time()
-
-        if out["status"] == "need_info":
-            self._emit(events, "task_step", on_event=on_event, task=ts["task"], stage="need_info",
-                       missing=out.get("missing"))
-            self._emit(events, "turn_end", on_event=on_event, reason="completed", mode="task")
-            return {"mode": "task", "answer": "", "task": out, "events": events,
-                    "session_id": session_id,
-                    "elapsed_ms": int((time.time() - t0) * 1000)}
-
-        if out["status"] == "done":
-            self._emit(events, "task_step", on_event=on_event, task=ts["task"], stage="done")
-            st["task_state"] = None      # 任务完成即清空，下一句重新识别
-            st["last_done_at"] = time.time()
-            self._emit(events, "turn_end", on_event=on_event, reason="completed", mode="task")
-            return {"mode": "task", "answer": "", "task": out, "events": events,
-                    "session_id": session_id,
-                    "elapsed_ms": int((time.time() - t0) * 1000)}
-
-        # error：保留状态让用户重试
-        self._emit(events, "error", on_event=on_event, message=out.get("error") or "任务失败")
-        self._emit(events, "turn_end", on_event=on_event, reason="error", mode="task")
-        return {"mode": "task", "answer": "", "task": out, "events": events,
-                "session_id": session_id,
-                "elapsed_ms": int((time.time() - t0) * 1000)}
-
     def run(self, question, mode="llm", llm_cfg=None, on_event=None):
         """对话入口：总是走 LLM（Trae/插件/环境变量）；未配置模型时明确报错，不回落离线路由。"""
         return self.run_session(question, session_id=None, mode=mode, llm_cfg=llm_cfg, on_event=on_event)
 
     def run_session(self, question, session_id=None, mode="llm", llm_cfg=None, on_event=None):
-        """带会话状态的任务式入口。
+        """对话入口（全走 LLM，2026-12-18 用户要求）。
 
-        流程：
-          1) 若有进行中的任务 → 把这句话当作对上一个问题的回答，继续推进
-          2) 否则尝试识别新任务 → 识别到就进任务流水线（缺信息就问，齐了就跑）
-          3) 识别不到 → 回落原 LLM 工具循环（自由问答）
-
-        任务流水线是确定性的：数值只来自工具返回值，LLM 不参与取数。
+        不再有确定性任务流水线/离线关键词路由绕行：任务拆解、缺信息追问与
+        工具编排全部由 LLM 按系统提示词完成；数值仍只来自工具返回值
+        （见 _run_llm 的工具循环与来源纪律）。未配置模型明确报错并指明
+        Trae/WorkBuddy 桥的启动方式，不静默回落到任何本地假答案。
         """
-        q = str(question or "").strip()
-        if not q:
-            return {"answer": "", "events": [], "error": "empty question", "mode": "llm"}
-
-        st = self._session(session_id)
-        # 1) 继续已有任务
-        if st.get("task_state") and st["task_state"].get("status") == "active":
-            return self._advance_task(st, q, session_id, on_event=on_event)
-        # 2) 识别新任务
-        task_key, _ = tasks.detect(q)
-        if task_key:
-            st["task_state"] = tasks.new_state(task_key)
-            return self._advance_task(st, q, session_id, on_event=on_event)
-        # 3) 单独的「默认/跳过/不限」这类应答词，没有进行中任务时不该去问模型
-        if tasks._is_accept(q):
-            return {"mode": "task", "answer": "", "session_id": session_id,
-                    "task": {"kind": "task", "task": "", "task_name": "提示",
-                             "status": "idle",
-                             "question": "当前没有进行中的任务。直接说你要做什么即可，例如：做到 530 nm / 筛选 COC 配体 / 拟合这个光谱。"},
-                    "events": [], "elapsed_ms": 0}
-        # 4) 自由问答
         return self._run_llm_entry(question, mode=mode, llm_cfg=llm_cfg, on_event=on_event)
 
     @staticmethod
@@ -774,7 +716,8 @@ class HarnessService:
         self._emit(events, "turn_start", on_event=on_event, prompt=q)
         cfg = llm_cfg or providers.resolve_llm_config()
         if not cfg:
-            msg = "未检测到可用的 LLM 配置：请确认 Trae 插件（qdagent-trae-bridge）已启用，或在 .harness/plugins 配置 provider。"
+            msg = ("未检测到可用的 LLM 配置：请确认 Trae 插件已启用（DSH 运行中），"
+                   "或启动 WorkBuddy 桥（python scripts/workbuddy_bridge.py），或配置 QD_LLM_* 环境变量。")
             self._emit(events, "error", on_event=on_event, message=msg)
             self._emit(events, "turn_end", on_event=on_event, reason="error", mode="llm")
             return {"answer": "", "tool_results": [], "events": events, "mode": "llm",
@@ -787,208 +730,6 @@ class HarnessService:
             self._emit(events, "turn_end", on_event=on_event, reason="error", mode="llm")
             return {"answer": "", "tool_results": [], "events": events, "mode": "llm",
                     "error": msg, "elapsed_ms": int((time.time() - t0) * 1000)}
-
-    # ---------------- deterministic local actions (no model involved) ----------------
-    def run_local_action(self, question):
-        """给 UI 固定按钮用：本地确定性工具（光谱/逆向/批次/发现/知识库）。"""
-        return self._run_offline_ext(str(question or ""))
-
-    # ---------------- offline routing for extended domain intents ----------------
-    def _run_offline_ext(self, q: str):
-        """先尝试本 harness 扩展意图，未命中再交给 qdagent 原有离线路由。"""
-        import re
-        ql = q.lower().strip()
-        tool = None
-        args = None
-
-        # 数据建模优先：建模意图强于「csv + 峰位」这类会被光谱正则抢走的问题
-        if any(h in q or h in ql for h in self.MODEL_HINTS):
-            tool, args = self._route_modeling(q, ql)
-            if tool is not None:
-                res = self.agent.registry.call(tool, args)
-                return {"answer": self._render_ext(tool, res),
-                        "tool_results": [{"tool": tool, "arguments": args, "result": res}]}
-
-        # 文献抽取（PDF 路径）
-        m = re.search(r"([\w\\/:.\-]+\.pdf)", q)
-        if m and any(k in q for k in ("抽取", "提取", "文献", "PDF", "pdf")):
-            tool, args = "literature_extract", {"path": m.group(1)}
-        # 光谱文件拟合（csv/txt/xlsx 路径）
-        if tool is None:
-            m = re.search(r"([\w\\/:.\-]+\.(?:csv|txt|xlsx))", q)
-            if m and any(k in ql for k in ("谱", "spectrum", "fwhm", "拟合", "fit", "peak")):
-                tool, args = "spectra_fit", {"path": m.group(1)}
-        # Brus 粒径
-        if tool is None and ("brus" in ql or "粒径" in q or "尺寸" in q or "size" in ql):
-            nums = re.findall(r"(\d{3}(?:\.\d+)?)\s*nm", q)
-            if not nums:
-                nums = [x for x in re.findall(r"\d+(?:\.\d+)?", q) if 300 <= float(x) <= 1500]
-            if nums:
-                tool, args = "brus_size", {"peak_nm": float(nums[0])}
-            elif "brus" in ql:
-                tool, args = "brus_size", {"peak_nm": 530.0}
-        # 材料速查
-        if tool is None and any(k in q for k in ("是什么材料", "介绍", "速查", "材料信息")):
-            for name in ("cdse", "cspbbr3", "inp", "钙钛矿"):
-                if name in ql or ("钙钛矿" in q and name == "钙钛矿"):
-                    key = "cspbbr3" if name == "钙钛矿" else name
-                    tool, args = "material_info", {"name": key}
-                    break
-        # 逆向设计
-        if tool is None and ("逆向" in q or "inverse" in ql) and re.search(r"\d", q):
-            nums = [float(x) for x in re.findall(r"\d+(?:\.\d+)?", q) if 400 <= float(x) <= 800]
-            if nums:
-                tool, args = "inverse_design", {"target_nm": nums[0], "limit": 5}
-        # 批次记录：新建
-        if tool is None and ("新建批次" in q or "add batch" in ql or "记录批次" in q):
-            tool, args = "notebook_add_batch", {"data": {"notes": q}}
-        # 批次查询
-        if tool is None and any(k in q for k in ("查批次", "批次查询", "找出")):
-            tool, args = "notebook_query", {"question": q}
-        # 配方检索
-        if tool is None and ("配方检索" in q or "找配方" in q or "recipes" in ql) and re.search(r"\d{3}", q):
-            nums = [float(x) for x in re.findall(r"\d{3}(?:\.\d+)?", q)]
-            tool, args = "recipes_search", {"target_nm": nums[0], "limit": 8}
-        # 配体卡片
-        if tool is None and ("配体卡片" in q or "ligand card" in ql):
-            found = self.agent._match_ligands_in_text(q)
-            if found:
-                tool, args = "ligand_card", {"name": found[0], "matrix": self.agent._matrix(ql)}
-        # 发现活动（PerovAgent 式）
-        if tool is None and any(k in q for k in ("配体发现", "discovery", "自主发现", "发现活动")):
-            tool, args = None, None
-            found = self.agent._match_ligands_in_text(q)
-            # handled directly via run_discovery below
-            return {"answer": self._render_discovery(self.run_discovery(
-                matrix=self.agent._matrix(ql), max_iters=4, evals_cap=16, mode="offline")),
-                "tool_results": [{"tool": "ligand_discovery", "arguments": {"matrix": self.agent._matrix(ql)},
-                                  "result": None}]}
-        # 技能列表
-        if tool is None and "技能" in q or "skills" in ql:
-            pass
-
-        if tool is not None:
-            res = self.agent.registry.call(tool, args)
-            return {"answer": self._render_ext(tool, res),
-                    "tool_results": [{"tool": tool, "arguments": args, "result": res}]}
-        return self.agent.run_offline(q)
-
-    # 建模意图关键词：中文口语 + 英文
-    MODEL_HINTS = ("建模", "训练模型", "训一个模型", "拟合模型", "代理模型", "预测模型",
-                   "自动建模", "auto model", "train model", "surrogate",
-                   "下一批实验", "推荐实验", "主动学习", "active learning", "建议实验",
-                   "模型预测", "用模型预测")
-
-    def _route_modeling(self, q, ql):
-        """把自然语言建模请求路由到 ml 工具；返回 (tool, args) 或 (None, None)。
-
-        规则（按优先级）：
-        1. 明确给了文件 + 「建模/训练」→ model_auto（自动选目标）或 model_train（带目标列名）
-        2. 「下一批实验 / 主动学习」→ model_suggest（用最近一个模型）
-        3. 「用模型预测 <条件>」→ model_predict（解析 5 个数字或 key=value）
-        4. 只问「有哪些数据/数据文件」→ data_files
-        """
-        import re
-        if not any(h in q or h in ql for h in self.MODEL_HINTS):
-            return None, None
-        models = self._known_models()
-
-        # 下一批实验 / 主动学习
-        if any(k in q for k in ("下一批实验", "推荐实验", "建议实验", "主动学习")) or "active learning" in ql:
-            if not models:
-                return "model_list", {}
-            mid = models[0]["model_id"]
-            goal = "min" if any(k in q for k in ("最小", "降低", "减少")) else "max"
-            return "model_suggest", {"model_id": mid, "batch_size": 5, "strategy": "ei", "goal": goal}
-
-        path = self._find_data_path(q)
-        wants_training = (any(k in q for k in ("建模", "训练", "训一个", "拟合模型", "代理模型"))
-                          or any(k in ql for k in ("train model", "auto model", "surrogate")))
-        # 明确建模 + 有文件
-        if path and wants_training:
-            target = self._guess_target_column(q)
-            if target:
-                return "model_train", {"path": path, "target": target, "model_type": "rf"}
-            return "model_auto", {"path": path}
-
-        # 用模型预测
-        if ("预测" in q or "predict" in ql) and models:
-            mid = self._match_model_id(q) or models[0]["model_id"]
-            inputs = self._parse_model_inputs(q)
-            if inputs:
-                return "model_predict", {"model_id": mid, "inputs": inputs}
-            return "model_list", {}
-
-        # 只问有哪些数据
-        if any(k in q for k in ("哪些数据", "数据文件", "有什么数据")):
-            return "data_files", {}
-        return None, None
-
-    def _known_models(self):
-        try:
-            return list((self.agent.registry.call("model_list", {}) or {}).get("models") or [])
-        except Exception:
-            return []
-
-    def _match_model_id(self, q):
-        import re
-        m = re.search(r"(M\d{8}-\d{6}-[0-9a-f]{4})", q)
-        return m.group(1) if m else None
-
-    def _find_data_path(self, q):
-        """从问题里找数据文件：显式路径优先，否则在 data 目录里按文件名/关键词匹配。"""
-        import re
-        m = re.search(r"([\w\\/:.\-]+\.(?:csv|xlsx|tsv|txt))", q, re.I)
-        if m:
-            return m.group(1)
-        try:
-            files = (self.agent.registry.call("data_files", {}) or {}).get("files") or []
-        except Exception:
-            return None
-        ql = q.lower()
-        # 文件名主干出现在问题里
-        for f in files:
-            stem = f["name"].rsplit(".", 1)[0].lower()
-            if stem and stem in ql:
-                return f["path"]
-        # 关键词：cdse_ml / 参考 / reference
-        if any(k in ql for k in ("cdse_ml", "参考数据", "reference", "训练数据", "样例数据")):
-            for f in files:
-                if "reference" in f["path"].lower():
-                    return f["path"]
-        return files[0]["path"] if len(files) == 1 else None
-
-    TARGET_ALIASES = {
-        "峰位": "Peak_nm", "发光峰": "Peak_nm", "发射峰": "Peak_nm", "peak": "Peak_nm",
-        "半峰宽": "FWHM_nm", "fwhm": "FWHM_nm", "plqy": "plqy_pct", "量子产率": "plqy_pct",
-        "粒径": "size_nm", "size": "size_nm", "强度": "height", "亮度": "height",
-    }
-
-    def _guess_target_column(self, q):
-        ql = q.lower()
-        for k, col in self.TARGET_ALIASES.items():
-            if k in ql:
-                return col
-        import re
-        m = re.search(r"目标[列是为：: ]+([A-Za-z_][\w.]*)", q)
-        return m.group(1) if m else None
-
-    def _parse_model_inputs(self, q):
-        """解析预测输入：优先 key=value，其次按模型特征顺序的 5 个数字。"""
-        import re
-        pairs = re.findall(r"([A-Za-z_][\w.]*)\s*[=＝]\s*(-?\d+(?:\.\d+)?)", q)
-        if pairs:
-            return {k: float(v) for k, v in pairs}
-        nums = [float(x) for x in re.findall(r"-?\d+(?:\.\d+)?", q)]
-        if len(nums) < 3:
-            return None
-        models = self._known_models()
-        if not models:
-            return None
-        feats = models[0].get("features") or []
-        if len(nums) < len(feats):
-            return None
-        return {f: nums[i] for i, f in enumerate(feats)}
 
     def _render_discovery(self, r):
         verdict_zh = {"supported": "有支持证据", "contradicted": "被反证", "inconclusive": "证据不足", "insufficient_data": "样本不足"}
@@ -1427,9 +1168,11 @@ class HarnessService:
             "再 model_train（指定目标列）或 model_auto（自动选目标），最后用 model_predict 回答预测、"
             "model_suggest 推荐实验；回复必须带 model_id、交叉验证指标、样本数与适用范围。\n"
             "9) 建模结果的指标（r2/mae/rmse）只能引用工具返回值；样本少或外推时必须说明不可靠。\n"
-            "10) 系统内置以下自动化任务：用户用自然语言说出目标就会自动进入对应流程"
-            "（自动追问缺的信息、跑完流水线、给实验单）。若用户问题属于其中之一，"
-            "不要自己逐个调工具，直接说明该任务并提示换个说法触发：\n"
+            "10) 任务编排由你负责（系统没有自动任务流水线）：先把用户目标拆成步骤，判断每步调哪个工具、"
+            "按依赖顺序执行到底（如 data_files→data_describe→model_train→model_suggest；"
+            "spectra_fit→brus_size→recipes_search）；缺必填信息（文件路径/目标列/峰位/基质）时本轮只问一个问题"
+            "并停止继续调用，不要猜路径或列名；信息齐了再连续执行，最后按「结论→证据表（每项带来源类型）→"
+            "不确定性/缺失项→下一步验证」汇总成合理答案，不要只罗列工具输出。可用能力：\n"
             + task_lines + "\n"
             "11) 手册 v2 的判定口径：\n"
             "   - 溶液达标不等于成膜达标：溶液 PLQY ≥92% 与薄膜绝对 PLQY ≥92% 是两回事，回复必须写明评价对象；\n"
@@ -1456,15 +1199,27 @@ class HarnessService:
             "18) 调用工具前先在回复文本里写一句意图（如「先查配体交换的本地论文确认头基」），不要只发工具调用没有文字——"
             "用户需要看到你的查询与推理过程（中间文本会原样呈现给用户）。\n"
             "19) 多篇论文数值横比（PLQY/保持率/峰位/FWHM）必须调用 literature_values 按需抽取带页码的报告值再整理成表，"
-            "并注明每条的 DOI 与页码；找不到同口径记录就明说缺失，禁止跨论文拼接保持率或编造数值。"
+            "并注明每条的 DOI 与页码；找不到同口径记录就明说缺失，禁止跨论文拼接保持率或编造数值。\n"
+            "20) 工具映射：目标峰位反推→inverse_design（必要时 predict_recipe 核偏差）；"
+            "配体筛选/对比→recommend_ligands/analyze_ligand/ligand_packing_compare；"
+            "光谱文件→spectra_fit 后按需 brus_size/recipes_search；数据建模→data_files→data_describe→"
+            "model_train/model_auto→model_suggest（有批次/论文列必须传 group_by）；绘图→plot_data（真实文件路径）；"
+            "论文自检→catalog_overview（四个数字）+litlib_coverage+kb_search 汇总缺口；文献 PDF 抽取→literature_extract 并提醒人工核对。\n"
+            "21) 数据源必须是知识库：文献与领域结论一律经 kb_search（BM25+本地论文全文合并层）或 literature_values 取证，"
+            "禁止引用 sample_evidence 演示子集或凭记忆编 DOI/数值；search_literature 已改走同一知识库；"
+            "配方预测须注明 CdSe_ML 公开数据集来源与适用域。\n"
+            "22) 工具失败或返回 needs_input/error 时，如实报告已完成部分与缺失项，给出下一步最小补救"
+            "（要哪个文件/哪列/哪个参数），不得换用记忆中的旧结果冒充本次结果。"
         )
 
     # ---------------- status ----------
     def status(self):
         cfg = providers.resolve_llm_config()
         ev = self.agent.core.evidence_rows
+        ev_rows = len(ev) if ev else (self.kb().stats().get("n_docs", 0)
+                                      if self.agent.core.evidence_src == "knowledge_base" else 0)
         return {"ok": True, "tools": self.agent.registry.names(),
-                "evidence": {"rows": len(ev), "source": self.agent.core.evidence_src},
+                "evidence": {"rows": ev_rows, "source": self.agent.core.evidence_src},
                 "patents": {"n_sample": len(self.agent.core.patent_rows)},
                 "llm": {"configured": bool(cfg), "provider": cfg.get("provider") if cfg else None,
                         "model": cfg.get("model") if cfg else None, "source": cfg.get("source") if cfg else None},

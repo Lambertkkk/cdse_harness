@@ -185,18 +185,24 @@ def list_data_files():
                     continue
                 if f.stat().st_size > 50 * 1024 * 1024:
                     continue
+                norm = str(f).replace("\\", "/")
                 files.append({"path": str(f), "name": f.name, "size": f.stat().st_size,
                               "mtime": f.stat().st_mtime,
-                              "role": "corpus" if is_corpus else "dataset"})
+                              "role": "corpus" if is_corpus else "dataset",
+                              "synthetic": "/examples/" in norm})
             except OSError:
                 continue
             if len(files) >= 300:
                 break
     # 项目内数据集优先（reference/ 的实验数据最先），语料垫底；同组按修改时间
     def rank(f):
-        r = 0 if f["role"] == "dataset" else 2
-        if "/reference/" in f["path"].replace("\\", "/"):
+        p = f["path"].replace("\\", "/")
+        if "/reference/" in p:
             r = -1
+        elif f.get("synthetic"):
+            r = 1  # 教学示例排后，避免误选为建模数据
+        else:
+            r = 0 if f["role"] == "dataset" else 2
         return (r, -f["mtime"])
     files.sort(key=rank)
     return {"files": files[:150], "n_total": len(files),

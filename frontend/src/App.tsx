@@ -391,40 +391,6 @@ export function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [busy]);
 
-  /** 模型未配置时的本地确定性工具回答（不经模型，离线可用） */
-  const askLocal = async (q?: string) => {
-    const text = (q ?? question).trim();
-    if (!text || busy) return;
-    setBusy(true);
-    setPending({ text });
-    setPendingTools([]);
-    setPendingThink("");
-    setQuestion("");
-    let sid = activeId;
-    if (!sid) {
-      sid = crypto.randomUUID();
-      setSessions((prev) => [{ id: sid as string, title: text.slice(0, 22), turns: [], at: Date.now() }, ...prev]);
-      setActiveId(sid);
-    }
-    try {
-      const res = await api.local(text);
-      const tools: ToolRun[] = (res.tool_results || []).map((t: any, i: number) => ({
-        id: `local-${i}`, name: t.tool, args: JSON.stringify(t.arguments || {}),
-        ok: !(t.result && t.result.ok === false), summary: "", result: t.result,
-      }));
-      persistTurn(sid, { id: crypto.randomUUID(), question: text, mode: "local",
-        answer: res.answer || "", tools, at: Date.now() });
-    } catch (e: any) {
-      persistTurn(sid, { id: crypto.randomUUID(), question: text, mode: "local", answer: "", tools: [],
-        error: String(e?.message || e), at: Date.now() });
-    } finally {
-      setBusy(false);
-      setPending(null);
-      setPendingTools([]);
-      setPendingThink("");
-    }
-  };
-
   // 拖入 PDF：上传 → 规则抽取 → 自动存入知识库（待人工核对字段）
   const autoIngestPdf = async (path: string) => {
     const r = await api.litExtract(path).catch((err) => { showToast(String(err)); return null; });
@@ -703,14 +669,7 @@ export function App() {
                   </Button>
                 )}
               </div>
-              {llmInfo && !llmInfo.configured && (
-                <div className="mt-2 flex items-center justify-end gap-2 px-1 text-[11.5px] text-[var(--color-ink-3)]">
-                  <span>模型未配置</span>
-                  <Button variant="secondary" size="xs" onClick={() => void askLocal()} disabled={busy || !question.trim()}>
-                    改用本地工具回答
-                  </Button>
-                </div>
-              )}
+
             </div>
           </div>
         </main>

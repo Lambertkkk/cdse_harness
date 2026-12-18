@@ -40,7 +40,11 @@ ALLOWED_SOURCE_TYPES = {"computed_descriptor", "heuristic_screening",
 
 class QD_LigandAgent:
     def __init__(self, evidence_csv=None, patents_csv=None, trace_path=None):
-        self.evidence_rows, self.evidence_src = load_evidence_rows(evidence_csv)
+        # 默认证据源 = 知识库（不在构造时加载演示子集）；仅显式 evidence_csv 才加载 CSV 索引
+        if evidence_csv:
+            self.evidence_rows, self.evidence_src = load_evidence_rows(evidence_csv)
+        else:
+            self.evidence_rows, self.evidence_src = [], "knowledge_base"
         self.patent_rows, self.patent_src = load_patents(patents_csv)
         self.trace_path = pathlib.Path(trace_path) if trace_path else None
         # 若外部数据源未加载(宽层语料不在邻近目录), 专利模块自行加载样本 CSV
@@ -81,7 +85,7 @@ class QD_LigandAgent:
         # 文献证据: 配体别名 + 性能关键词
         evidence = {"results": [], "source_csv": self.evidence_src}
         canon = desc.get("canonical")
-        if canon and self.evidence_rows:
+        if canon and (self.evidence_rows or self.evidence_src == "knowledge_base"):
             info = get_ligand(canon) or {}
             terms = [canon.replace("_", " ")] + (info.get("aliases") or [])[:3] + \
                     desc.get("chinese_name", "").split()[:1]
@@ -90,8 +94,9 @@ class QD_LigandAgent:
                            "phosphonic_acid": ["phosphonic acid"], "amine": ["oleylamine"],
                            "phosphine_oxide": ["TOPO"], "phosphine": ["trioctylphosphine"]}
             terms += _head_terms.get(desc.get("headgroup", ""), [])
-            evidence = search_evidence(terms, rows=self.evidence_rows, limit=top_evidence,
-                                       evidence_path=self.evidence_src)
+            evidence = search_evidence(" ".join(terms), rows=self.evidence_rows or None,
+                                       limit=top_evidence,
+                                       evidence_path=self.evidence_src if self.evidence_rows else None)
             for ev in evidence["results"][:3]:
                 claims.append({"claim": f"文献证据[{ev['doi'] or ev['paper_id']}] {ev['title'][:80]}",
                                "source_type": "literature_evidence", "basis": ev["snippet"][:160]})
@@ -139,8 +144,9 @@ class QD_LigandAgent:
                 "source_type": "heuristic_screening"}
 
     def search_literature(self, query, limit=5):
-        return search_evidence(query, rows=self.evidence_rows, limit=limit,
-                               evidence_path=self.evidence_src)
+        # 默认走知识库；显式加载过 CSV 索引时才用该索引
+        return search_evidence(query, rows=self.evidence_rows or None, limit=limit,
+                               evidence_path=self.evidence_src if self.evidence_rows else None)
 
     def search_patent_sample(self, keywords, limit=5):
         return search_patents(keywords, rows=self.patent_rows, limit=limit)

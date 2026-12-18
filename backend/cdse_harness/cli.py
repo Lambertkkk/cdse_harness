@@ -122,10 +122,8 @@ def cmd_ask(args):
                               patents_csv=getattr(args, "patents_csv", None),
                               trace_path=getattr(args, "trace", None),
                               ref_dir=getattr(args, "ref_dir", None))
-    if getattr(args, "llm", False):
-        out = agent.run_llm(args.question, max_steps=args.max_steps)
-    else:
-        out = agent.run_offline(args.question)
+    # 对话统一走 LLM（--llm 仅为兼容旧调用保留，离线路由已退出对话入口）
+    out = agent.run_llm(args.question, max_steps=args.max_steps)
     if args.out:
         pathlib.Path(args.out).write_text(json.dumps(out, ensure_ascii=False, indent=2,
                                                      default=str), encoding="utf-8")

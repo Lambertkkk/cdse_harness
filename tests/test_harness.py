@@ -378,24 +378,40 @@ class TestTaskEngine(unittest.TestCase):
             self.assertTrue(tasks._is_accept(w), f"{w!r} 应被识别为接受默认")
         self.assertFalse(tasks._is_accept("我想做到 530 纳米"))
 
-    def test_target_peak_pipeline_end_to_end(self):
-        """完整跑一遍：可选 FWHM 上限不再追问，直接出实验单并在 caveats 标注缺省（手册交互规格）。"""
+    def _patched_llm(self, svc):
+        """把 _run_llm 换成记录调用的假实现，并伪造一个可用 cfg（不发真实模型请求）。"""
+        from unittest import mock as _mock
+        calls = []
+
+        def fake_run_llm(q, cfg, events, t0, on_event=None):
+            calls.append(q)
+            return {"answer": "假LLM答案", "tool_results": [], "events": events, "mode": "llm"}
+
+        cfg = {"api_key": "x", "base_url": "http://127.0.0.1:9/v1", "model": "fake",
+               "provider": "fake", "plugin": "fake"}
+        return calls, fake_run_llm, cfg
+
+    def test_run_session_always_uses_llm_entry(self):
+        """全走 LLM：任务型问法（做到530nm）也直接进 LLM 入口，不再走确定性任务流水线。"""
+        from unittest import mock as _mock
         svc = HarnessService()
-        r1 = svc.run_session("做到 530 nm", session_id="e2e-tp")
-        t1 = r1.get("task") or {}
-        self.assertEqual(t1.get("status"), "done", f"失败: {t1.get('error')}")
-        self.assertEqual(t1.get("task"), "target_peak")
-        d = t1["deliverable"]
-        self.assertTrue(any("FWHM" in c and "未提供" in c for c in d.get("caveats") or []), d.get("caveats"))
-        self.assertEqual(d["kind"], "experiment_sheet")
-        # 必须有配方表与风险
-        titles = [s["title"] for s in d["sections"]]
-        self.assertTrue(any("推荐配方" in x for x in titles))
-        self.assertTrue(any("风险" in x for x in titles))
-        # 表格里必须有 5 个工艺参数
-        tbl = next(s for s in d["sections"] if "推荐配方" in s["title"])
-        self.assertGreaterEqual(len(tbl["columns"]), 8)
-        self.assertGreater(len(tbl["rows"]), 0)
+        calls, fake, cfg = self._patched_llm(svc)
+        with _mock.patch("cdse_harness.service.providers.resolve_llm_config", return_value=cfg), \
+                _mock.patch.object(svc, "_run_llm", fake):
+            r = svc.run_session("做到 530 nm", session_id="e2e-tp")
+        self.assertEqual(calls, ["做到 530 nm"])
+        self.assertEqual(r.get("mode"), "llm")
+        self.assertNotIn("task", r)
+
+    def test_run_session_no_offline_fallback_when_unconfigured(self):
+        """未配置模型时明确报错，绝不回落离线路由给假答案。"""
+        from unittest import mock as _mock
+        svc = HarnessService()
+        with _mock.patch("cdse_harness.service.providers.resolve_llm_config", return_value=None):
+            r = svc.run_session("做到 530 nm", session_id="nocfg")
+        self.assertEqual(r.get("mode"), "llm")
+        self.assertIn("未检测到可用的 LLM 配置", r.get("error") or "")
+        self.assertIn("workbuddy_bridge.py", r.get("error") or "")
 
     def test_inverse_design_is_not_copying_training_rows(self):
         """反推必须能在参数空间内产生新点，而不是复用已有实验行。"""
@@ -410,30 +426,21 @@ class TestTaskEngine(unittest.TestCase):
         for c in cands:
             self.assertIn("nearest_train_distance", c)
 
-    def test_session_state_isolated(self):
-        """不同会话互不干扰。"""
+    def test_all_question_shapes_go_to_llm(self):
+        """配体筛选、孤立应答词（默认）都进 LLM 入口，不再有确定性任务/离线快捷径。"""
+        from unittest import mock as _mock
         svc = HarnessService()
-        svc.run_session("做到 530 nm", session_id="iso-a")
-        r = svc.run_session("筛选 COC 配体", session_id="iso-b")
-        self.assertEqual((r.get("task") or {}).get("task"), "ligand_screen")
-
-    def test_session_reset(self):
-        svc = HarnessService()
-        svc.run_session("做到 530 nm", session_id="rst")
-        svc.reset_session("rst")
-        r = svc.run_session("筛选 COC 配体", session_id="rst")
-        self.assertEqual((r.get("task") or {}).get("task"), "ligand_screen")
-
-    def test_ligand_screen_pipeline(self):
-        svc = HarnessService()
-        r = svc.run_session("帮我筛选 COC 用的配体", session_id="e2e-lig")
-        t = r.get("task") or {}
-        self.assertEqual(t.get("status"), "done", f"失败: {t.get('error')}")
-        d = t["deliverable"]
-        tbl = next(s for s in d["sections"] if s["type"] == "table")
-        # 不能出现 None（之前 recommend_ligands 结构不匹配导致）
-        for row in tbl["rows"]:
-            self.assertNotIn("None", row, f"表格出现 None: {row}")
+        calls, fake, cfg = self._patched_llm(svc)
+        with _mock.patch("cdse_harness.service.providers.resolve_llm_config", return_value=cfg), \
+                _mock.patch.object(svc, "_run_llm", fake):
+            r1 = svc.run_session("帮我筛选 COC 用的配体", session_id="e2e-lig")
+            r2 = svc.run_session("默认", session_id="e2e-lig")
+            svc.reset_session("e2e-lig")
+            r3 = svc.run_session("筛选 COC 配体", session_id="iso-b")
+        self.assertEqual(calls, ["帮我筛选 COC 用的配体", "默认", "筛选 COC 配体"])
+        for r in (r1, r2, r3):
+            self.assertEqual(r.get("mode"), "llm")
+            self.assertNotIn("task", r)
 
 
 class TestStructure3D(unittest.TestCase):
@@ -573,30 +580,25 @@ class TestModeling(unittest.TestCase):
         with self.assertRaises(ValueError):
             ml.safe_path("C:/Windows/System32/drivers/etc/hosts")
 
-    def test_nl_routing_builds_model(self):
-        """自然语言「建模」应命中本地路由并真正训练出模型。"""
+    def test_modeling_question_goes_to_llm_and_no_local_entrypoint(self):
+        """建模类问法走 LLM 编排（由模型调 model_train 等工具），run_local_action 已下线。"""
+        from unittest import mock as _mock
         svc = HarnessService()
-        out = svc.run_local_action("用 data/reference/cdse_ml_CdSe_PL_Train_Val.csv 建模，目标峰位")
-        self.assertTrue(out["tool_results"])
-        tool = out["tool_results"][0]["tool"]
-        self.assertIn(tool, ("model_train", "model_auto"))
-        res = out["tool_results"][0]["result"]
-        mid = res.get("model_id") or res.get("best_model_id")
-        self.assertTrue(mid)
-        self.assertIn("model_id", out["answer"])
-        # 清理
-        from cdse_harness import ml
-        for r in (res.get("results") or []):
-            if r.get("model_id"):
-                ml.delete_model(r["model_id"])
-        if res.get("model_id"):
-            ml.delete_model(res["model_id"])
+        self.assertFalse(hasattr(svc, "run_local_action"))
+        calls = []
 
-    def test_nl_routing_suggest(self):
-        svc = HarnessService()
-        out = svc.run_local_action("推荐下一批实验")
-        self.assertTrue(out["tool_results"])
-        self.assertIn(out["tool_results"][0]["tool"], ("model_suggest", "model_list"))
+        def fake(q, cfg, events, t0, on_event=None):
+            calls.append(q)
+            return {"answer": "假LLM答案", "tool_results": [], "events": events, "mode": "llm"}
+
+        cfg = {"api_key": "x", "base_url": "http://127.0.0.1:9/v1", "model": "fake",
+               "provider": "fake", "plugin": "fake"}
+        with _mock.patch("cdse_harness.service.providers.resolve_llm_config", return_value=cfg), \
+                _mock.patch.object(svc, "_run_llm", fake):
+            r = svc.run_session("用 data/reference/cdse_ml_CdSe_PL_Train_Val.csv 建模，目标峰位",
+                                session_id="nl-model")
+        self.assertEqual(len(calls), 1)
+        self.assertEqual(r.get("mode"), "llm")
 
     def test_interval_clipped_for_nonnegative_target(self):
         """非负目标（峰位/强度）的预测区间不应出现负下界。"""

@@ -55,7 +55,7 @@ _SESSION_LOCK = threading.Lock()
 _WRITE_LOCK = threading.Lock()
 _COMSOL_LOCK = threading.Lock()
 
-_SESSION_ROUTES = {"/api/chat", "/api/local", "/api/session/reset"}
+_SESSION_ROUTES = {"/api/chat", "/api/session/reset"}
 _WRITE_ROUTES = {
     "/api/sessions", "/api/kb/add_note", "/api/kb/add_pdf", "/api/kb/update",
     "/api/kb/delete", "/api/kb/delete_pdf", "/api/kb/reindex",
@@ -330,9 +330,6 @@ def _make_handler(service: HarnessService):
                     mode="llm", llm_cfg=cfg))
             if route == "/api/session/reset":
                 return self._send_json(service.reset_session(data.get("session_id")))
-            if route == "/api/local":
-                res = service.run_local_action(data.get("question") or "")
-                return self._send_json({**res, "mode": "local"})
             if route == "/api/kb/add_note":
                 return self._send_json(service.kb().add_note(
                     str(data.get("title") or ""), str(data.get("text") or ""),

@@ -60,9 +60,6 @@ export const api = {
         resetSession: (sessionId: string) =>
           request("/api/session/reset", { method: "POST", headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ session_id: sessionId }) }),
-  local: (question: string) =>
-    request("/api/local", { method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ question }) }),
   models: (plugin?: string) => request(`/api/models${plugin ? `?plugin=${encodeURIComponent(plugin)}` : ""}`),
   kbStats: () => request("/api/kb/stats"),
   kbList: (opts?: { source_type?: string; q?: string; limit?: number; offset?: number }) => {

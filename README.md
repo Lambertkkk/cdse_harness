@@ -3,7 +3,7 @@
 面向 **胶体半导体纳米晶（CdSe 主线，CsPbBr3 / InP 对照）** 的开源领域 agent harness：
 桌面端（Electron + React 19 + Tailwind v4 + Radix）+ 本地 Python 工具层（**58 个**确定工具 + 24 个 COMSOL MCP 工具，共 **82 个**）+ LLM 工具循环（模型走 Trae 登录态积分，可切换模型）。
 **主对话不再有离线规则模式**：对话一律经模型（未配置时明确报错，不静默回落）；
-本地确定性工具（光谱/逆向/批量/配体发现/批次/知识库）放在侧栏「自动化」区与右栏，不消耗模型。
+任务拆解与工具编排由 LLM 按系统提示词完成（缺信息只问一个问题）；右栏面板按钮仍直连本地确定性工具（不经模型）。
 
 > 定位：不是聊天机器人，而是「**读谱 → 查配体/文献 → 预测/逆向设计 → 记实验 → 可追溯**」的领域工作流。
 > 所有数值带 `source_type`；启发式分数 ≠ 实测；模型有适用域。
@@ -72,8 +72,8 @@ python -m cdse_harness.server 8777
 
 ```powershell
 $env:PYTHONPATH="backend"; $env:PYTHONIOENCODING="utf-8"
-python -m pytest tests -q        # 131 passed, 1 skipped
-npm run test:frontend             # vitest 11 passed（布局钳制/base64/缩放档位）
+python -m pytest tests -q        # 175 passed
+npm run test:frontend             # vitest 30 passed（布局/自定义模型/导出/缩放/trace 等纯逻辑）
 npx tsc --noEmit && npx vite build
 ```
 
@@ -364,6 +364,6 @@ backend/cdse_harness/   服务与工具层
 .harness/plugins/       plugin.json 模型服务商插件
 examples/qd_lab/        教学示例数据（Manual v2 配套，合成）
 data/                   词表/证据子集/专利样本/CdSe_ML 参考数据
-tests/                  pytest 131 passed, 1 skipped（+ vitest 11 例：npm run test:frontend）
+tests/                  pytest 175 passed（+ vitest 30 例：npm run test:frontend）
 docs/review-2026-12-17.md  接续审查：需求合理性、架构与前端缺陷清单（含已修复/待办）
 ```

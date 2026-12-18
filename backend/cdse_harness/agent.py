@@ -172,7 +172,10 @@ class CdSeResearchAgent:
             "不要编造任何仿真数值，也不要把旧结果当作本次结果引用。\n"
             "3) CAD：启发式分数和代理模型预测必须带不确定性/免责声明；文献片段只作线索，定量须回原文。\n"
             "4) 不掌握的信息直接说需要补充，不要猜测；涉及合成建议时提醒需导师/实验室安全确认。\n"
-            "5) 优先调用工具，用中文回答，简洁、结构化、给出下一步人工核查点。"
+            "5) 优先调用工具，用中文回答，简洁、结构化、给出下一步人工核查点。\n"
+            "6) 编排：先拆步骤再按依赖调工具，缺必填信息本轮只问一个问题，不要猜路径/列名；"
+            "文献结论走知识库（search_literature/kb_search 已切知识库合并层），禁止引用演示子集或凭记忆编数值；"
+            "最后按结论→证据→不确定性→下一步汇总。"
         )
 
     def _call_llm(self, messages, tools):
@@ -189,7 +192,7 @@ class CdSeResearchAgent:
     # ---------------- run ----------------
     def run_llm(self, question: str, max_steps: int = 8, board: Blackboard | None = None) -> dict:
         if not self.llm:
-            raise RuntimeError("未配置 QD_LLM_API_KEY，无法使用 LLM 模式；可用离线模式 run_offline")
+            raise RuntimeError("未配置 LLM（QD_LLM_* 环境变量或 .harness/plugins 插件）：对话统一走 LLM，请先配置模型或启动 Trae/WorkBuddy 桥")
         board = board or Blackboard(question, self.trace_path)
         board.add("user_question", {"content": question})
         messages = [{"role": "system", "content": self._system_prompt()},
