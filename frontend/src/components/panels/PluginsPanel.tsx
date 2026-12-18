@@ -21,7 +21,7 @@ export function PluginsPanel({ plugins, status }: { plugins: any[]; status: any 
                 <span className="font-medium">{p.name}</span>
                 <span className="text-[10px] text-[var(--color-ink-3)]">v{p.version}</span>
                 {p.provider && (
-                  <span className={`ml-auto rounded px-1.5 py-px text-[10px] ${p.provider.resolved_key ? "bg-emerald-50 text-emerald-700" : "bg-[var(--color-amber-soft)] text-[var(--color-amber)]"}`}>
+                  <span className="ml-auto rounded-[6px] border border-[var(--color-line-strong)] bg-white px-1.5 py-px text-[11px] text-[var(--color-ink-2)]">
                     {p.provider.resolved_key ? "可用" : "未配置"}
                   </span>
                 )}

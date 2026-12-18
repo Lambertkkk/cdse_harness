@@ -15,8 +15,8 @@ function PanelWarnings({ items }: { items?: string[] }) {
   return (
     <div className="mt-2 space-y-1">
       {items.slice(0, 3).map((w: string, i: number) => (
-        <div key={i} className="flex items-start gap-1.5 rounded-[8px] bg-[var(--color-amber-soft)] px-2 py-1.5 text-[11.5px] leading-relaxed text-[var(--color-amber)]">
-          <AlertTriangle size={12} className="mt-[1px] shrink-0" />
+        <div key={i} className="flex items-start gap-1.5 rounded-[8px] border border-[var(--color-line)] bg-white px-2 py-1.5 text-[11.5px] leading-relaxed text-[var(--color-ink-2)]">
+          <AlertTriangle size={12} className="mt-[1px] shrink-0 text-[var(--color-amber)]" />
           <span>{w}</span>
         </div>
       ))}
