@@ -285,6 +285,42 @@ class TestPaperCheckAndKbDedupe(unittest.TestCase):
         self.assertEqual(len(pk), 2)
 
 
+class TestRetrievalImprovements(unittest.TestCase):
+    """检索改进回归：同义词扩展、片段最佳窗口、RRF 融合排序、FTS 查询扩展。"""
+
+    def test_chinese_query_expands_to_english_synonyms(self):
+        from cdse_harness import kb
+        toks = kb.expand_query_tokens("油酸配体交换后 PLQY", kb.tokenize("油酸配体交换后 PLQY"))
+        for w in ("oleic", "ligand", "exchange"):
+            self.assertIn(w, toks)
+
+    def test_snippet_picks_densest_window(self):
+        from cdse_harness.kb import _snippet
+        text = ("quantum appears once here. " + "filler words without hits. " * 20
+                + "ligand exchange changes quantum yield here.")
+        snip = _snippet(text, ["ligand", "exchange", "quantum"])
+        self.assertIn("ligand exchange", snip)
+
+    def test_fts_query_includes_synonyms(self):
+        from cdse_harness import paper_kb
+        q = paper_kb.build_fts_query("油酸配体")
+        self.assertIn("oleic*", q)
+
+    def test_rrf_fusion_interleaves_both_sources(self):
+        from unittest import mock as _mock
+        from cdse_harness.service import HarnessService
+        from cdse_harness import paper_kb
+        svc = HarnessService()
+        bm = {"results": [{"id": "bm1", "source_type": "literature_evidence", "title": "B1"},
+                          {"id": "bm2", "source_type": "literature_evidence", "title": "B2"}], "note": ""}
+        pk = [{"id": "pk1", "source_type": "local_paper", "title": "P1", "doi": "10.1/p"}]
+        with _mock.patch.object(svc.kb(), "search", return_value=bm), \
+                _mock.patch.object(paper_kb, "search", return_value=pk):
+            r = svc._kb_search("任意查询", limit=6)  # noqa: SLF001
+        ids = [x["id"] for x in r["results"]]
+        self.assertEqual(ids[:3], ["bm1", "pk1", "bm2"])
+
+
 class TestOptionalSlotDoesNotBlock(unittest.TestCase):
     def test_brus_plot_runs_without_asking_peak(self):
         from cdse_harness import tasks

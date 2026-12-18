@@ -93,7 +93,7 @@ export function KbPanel({ kbStats, onRefresh, showToast }: { kbStats: any; onRef
   const search = async () => {
     if (!q.trim()) return;
     setSearching(true);
-    try { const r = await api.kbSearch(q.trim(), 10); setHits(r.results || []); }
+    try { const r = await api.kbSearch(q.trim(), 10, tab || undefined); setHits(r.results || []); }
     catch (e: any) { showToast(String(e?.message || e)); } finally { setSearching(false); }
   };
 

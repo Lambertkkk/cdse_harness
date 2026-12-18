@@ -82,9 +82,9 @@ export const api = {
     request("/api/kb/delete_pdf", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ file }) }),
   kbReindex: () =>
     request("/api/kb/reindex", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" }),
-  kbSearch: (query: string, limit = 6) =>
+  kbSearch: (query: string, limit = 6, sourceType?: string) =>
     request("/api/kb/search", { method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ query, limit }) }),
+      body: JSON.stringify({ query, limit, source_type: sourceType || undefined }) }),
   kbAddNote: (title: string, text: string, tags?: string[], doi?: string) =>
     request("/api/kb/add_note", { method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ title, text, tags, doi }) }),

@@ -18,6 +18,7 @@ import threading
 import time
 
 from . import literature
+from .kb import SYNONYMS
 
 REPO = pathlib.Path(__file__).resolve().parents[2]
 DB_PATH = REPO / "data" / "paper_kb.sqlite3"
@@ -56,6 +57,10 @@ def build_fts_query(query: str) -> str:
             parts.append(f'"{seq}"')
         else:
             parts.extend(f'"{seq[i]} {seq[i + 1]}"' for i in range(len(seq) - 1))
+    # 领域同义词：中文词命中时补英文同义词（全文以英文居多）
+    for zh, words in SYNONYMS.items():
+        if zh in q:
+            parts.extend(f"{w}*" for w in words if w.isalnum())
     return " OR ".join(dict.fromkeys(parts))
 
 

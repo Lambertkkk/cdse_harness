@@ -155,6 +155,31 @@ _EVIDENCE_DOI = {
 }
 
 _WORD_RE = re.compile(r"[a-z0-9]+")
+
+# 领域同义词扩展：中文提问 → 英文论文里的对应词（全文库以英文为主，这是中文问法的最大缺口）
+SYNONYMS: dict[str, list[str]] = {
+    "油酸": ["oleic", "oa"], "油胺": ["oleylamine", "oam", "ola"], "配体交换": ["ligand", "exchange"],
+    "核壳": ["core", "shell"], "量子产率": ["quantum", "yield", "plqy"], "发光效率": ["quantum", "yield", "plqy"],
+    "半峰宽": ["fwhm"], "热注入": ["hot", "injection"], "钝化": ["passivation", "surface"],
+    "薄膜": ["film"], "基质": ["matrix"], "粒径": ["diameter", "size", "particle"],
+    "尺寸分布": ["size", "distribution"], "再吸收": ["reabsorption"], "团聚": ["aggregation", "agglomeration"],
+    "缺陷": ["defect", "trap"], "稳定性": ["stability"], "量子点": ["quantum", "dot"],
+    "合成": ["synthesis"], "前驱体": ["precursor"],
+}
+
+
+def expand_query_tokens(text: str, toks: list[str]) -> list[str]:
+    """按原文命中的领域词追加同义英文 token（去重保序）。"""
+    low = (text or "").lower()
+    out = list(toks)
+    seen = set(out)
+    for zh, words in SYNONYMS.items():
+        if zh in low:
+            for w in words:
+                if w not in seen:
+                    seen.add(w)
+                    out.append(w)
+    return out
 _HAN_RE = re.compile(r"[\u4e00-\u9fff]+")
 
 
@@ -243,8 +268,9 @@ class KnowledgeBase:
         self.df: dict[str, int] = {}
         self.doc_tokens: list[dict[str, int]] = []
         self.doc_len: list[int] = []
+        self.postings: dict[str, list[int]] = {}
         df: dict[str, int] = {}
-        for d in self.docs:
+        for idx, d in enumerate(self.docs):
             toks = tokenize(d.get("title", "") + " " + d.get("text", "") + " " + " ".join(d.get("tags", [])))
             cnt: dict[str, int] = {}
             for t in toks:
@@ -254,6 +280,7 @@ class KnowledgeBase:
                 cnt = dict(sorted(cnt.items(), key=lambda kv: -kv[1])[:400])
             for t in cnt:
                 df[t] = df.get(t, 0) + 1
+                self.postings.setdefault(t, []).append(idx)
             self.doc_tokens.append(cnt)
             self.doc_len.append(len(toks))
         self.df = df
@@ -263,14 +290,19 @@ class KnowledgeBase:
     # ---------- search ----------
     def search(self, query: str, limit: int = 6):
         import math
-        q_toks = tokenize(query)
+        q_toks = expand_query_tokens(query, tokenize(query))
         if not q_toks:
             return {"query": query, "results": [], "n_docs": self.n,
                     "source_type": "knowledge_base", "note": "empty query"}
         qset = list(dict.fromkeys(q_toks))[:30]
         k1, b = 1.5, 0.75
         scored = []
-        for i, cnt in enumerate(self.doc_tokens):
+        # 倒排候选：只评分含查询词的文档（万级文档时避免全表扫描）
+        cand: set[int] = set()
+        for t in qset:
+            cand.update(getattr(self, "postings", {}).get(t, ()))
+        for i in cand:
+            cnt = self.doc_tokens[i]
             score = 0.0
             for t in qset:
                 f = cnt.get(t, 0)
@@ -443,8 +475,12 @@ class KnowledgeBase:
             cnt[t] = cnt.get(t, 0) + 1
         if len(cnt) > 400:
             cnt = dict(sorted(cnt.items(), key=lambda kv: -kv[1])[:400])
+        idx = len(self.doc_tokens)
+        if not hasattr(self, "postings"):
+            self.postings = {}
         for t in cnt:
             self.df[t] = self.df.get(t, 0) + 1
+            self.postings.setdefault(t, []).append(idx)
         self.doc_tokens.append(cnt)
         self.doc_len.append(len(toks))
         self.n = len(self.docs)
@@ -452,15 +488,28 @@ class KnowledgeBase:
 
 
 def _snippet(text, q_toks, width=90):
+    """选命中最密集的窗口作片段（按不同查询词覆盖数、其次出现次数打分），长文档里比首命中更准。"""
     low = text.lower()
-    for t in q_toks:
-        if len(t) < 2:
-            continue
-        i = low.find(t)
-        if i >= 0:
-            s = max(0, i - width // 2)
-            return text[s:s + width * 2].replace("\n", " ").strip()
-    return text[:180].replace("\n", " ").strip()
+    toks = [t for t in dict.fromkeys(q_toks) if len(t) >= 2]
+    if not toks:
+        return text[:180].replace("\n", " ").strip()
+    best_i, best_score = -1, (-1, -1)
+    for t in toks:
+        start = 0
+        while True:
+            i = low.find(t, start)
+            if i < 0:
+                break
+            lo, hi = max(0, i - width // 2), i + width // 2
+            window = low[lo:hi]
+            score = (len({w for w in toks if w in window}), window.count(t))
+            if score > best_score:
+                best_score, best_i = score, i
+            start = i + max(1, len(t))
+    if best_i < 0:
+        return text[:180].replace("\n", " ").strip()
+    s = max(0, best_i - width // 2)
+    return text[s:s + width * 2].replace("\n", " ").strip()
 
 
 _kb_singleton = None

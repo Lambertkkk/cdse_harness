@@ -1242,29 +1242,50 @@ class HarnessService:
         with urllib.request.urlopen(req, timeout=120) as resp:
             return json.loads(resp.read().decode("utf-8"))
 
-    def _kb_search(self, query, limit=6):
-        """合并检索：BM25（curated/宽层摘要/笔记）优先，本地论文全文（FTS5）补充在后并去重。"""
-        bm = self.kb().search(query, limit=limit)
+    def _kb_search(self, query, limit=6, source_type=None):
+        """合并检索：BM25（curated/宽层摘要/笔记）与本地论文全文（FTS5）用 RRF 融合排序。
+
+        旧策略是 BM25 在前、全文补充在后，导致精确全文命中永远压在摘要层之下；
+        改为 reciprocal-rank fusion 后两路按名次公平竞争，同篇去重（同 DOI/标题最多 2 切片，
+        标题归一化小写以识别预印本/期刊版重复），source_type 可过滤到单一来源类。
+        """
+        depth = max(int(limit) * 2, int(limit))
+        bm = self.kb().search(query, limit=depth)
+        bm_results = list(bm.get("results", []))
+        if source_type:
+            bm_results = [r for r in bm_results if r.get("source_type") == source_type]
         try:
-            pk = paper_kb.search(query, limit=limit)
+            pk = [] if (source_type and source_type != "local_paper") else paper_kb.search(query, limit=depth)
         except Exception:  # noqa: BLE001  全文库未建/损坏时只走 BM25
             pk = []
         if pk:
-            seen = {r.get("id") for r in bm.get("results", [])}
-            # 同一篇论文最多保留 2 个切片，避免一本书占满检索结果（专家查综述时更需要覆盖面）
+            seen = {r.get("id") for r in bm_results}
             per_paper: dict[str, int] = {}
             extra = []
             for r in pk:
                 if r.get("id") in seen:
                     continue
-                key = str(r.get("doi") or r.get("title") or r.get("id"))
+                key = str(r.get("doi") or r.get("title") or r.get("id")).strip().lower()
                 if per_paper.get(key, 0) >= 2:
                     continue
                 per_paper[key] = per_paper.get(key, 0) + 1
                 extra.append(r)
-            merged = list(bm.get("results", [])) + extra
+            scores: dict[str, float] = {}
+            order: dict[str, int] = {}
+            by_id: dict[str, dict] = {}
+            for rank, r in enumerate(bm_results, 1):
+                scores[r.get("id")] = scores.get(r.get("id"), 0) + 1.0 / (60 + rank)
+                order.setdefault(r.get("id"), len(order))
+                by_id[r.get("id")] = r
+            for rank, r in enumerate(extra, 1):
+                scores[r.get("id")] = scores.get(r.get("id"), 0) + 1.0 / (60 + rank)
+                order.setdefault(r.get("id"), len(order))
+                by_id[r.get("id")] = r
+            merged = sorted(by_id.values(), key=lambda r: (-scores.get(r.get("id"), 0), order.get(r.get("id"), 9999)))
             bm = {**bm, "results": merged[:limit + 4],
-                  "note": (bm.get("note") or "") + "；另含本地论文全文（local_paper，带页码，须回原文核对）命中"}
+                  "note": (bm.get("note") or "") + "；另含本地论文全文（local_paper，带页码，须回原文核对）命中（与摘要层 RRF 融合排序）"}
+        else:
+            bm = {**bm, "results": bm_results[:limit + 4]}
         return bm
 
     def _run_llm(self, q, cfg, events, t0, max_steps=10, on_event=None):

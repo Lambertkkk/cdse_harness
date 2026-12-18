@@ -160,7 +160,8 @@ def _make_handler(service: HarnessService):
             if path == "/api/kb/search":
                 q = (qs.get("q") or [""])[0]
                 lim = int((qs.get("limit") or ["6"])[0])
-                return self._send_json(service._kb_search(q, limit=lim))
+                st = (qs.get("source_type") or [None])[0]
+                return self._send_json(service._kb_search(q, limit=lim, source_type=st))
             if path == "/api/data/files":
                 return self._send_json(ml.list_data_files())
             if path == "/api/data/describe":
@@ -339,7 +340,9 @@ def _make_handler(service: HarnessService):
             if route == "/api/kb/add_pdf":
                 return self._send_json(service.kb().add_pdf(self._safe_path(data.get("path"))))
             if route == "/api/kb/search":
-                return self._send_json(service.kb().search(str(data.get("query") or ""), limit=int(data.get("limit") or 6)))
+                return self._send_json(service._kb_search(
+                    str(data.get("query") or ""), limit=int(data.get("limit") or 6),
+                    source_type=data.get("source_type") or None))
             if route == "/api/kb/update":
                 return self._send_json(service.kb().update_note(
                     data.get("id") or "", title=data.get("title"), text=data.get("text"),
