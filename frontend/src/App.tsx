@@ -665,17 +665,14 @@ export function App() {
                   </Button>
                 )}
               </div>
-              <div className="mt-2 flex items-center justify-between px-1 text-[11.5px] text-[var(--color-ink-3)]">
-                <span>Enter 发送（忙时排队）· Shift+Enter 换行 · 拖入文件先暂存确认</span>
-                {llmInfo && !llmInfo.configured ? (
-                  <span className="inline-flex items-center gap-2">
-                    <span>模型未配置</span>
-                    <Button variant="secondary" size="xs" onClick={() => void askLocal()} disabled={busy || !question.trim()}>
-                      改用本地工具回答
-                    </Button>
-                  </span>
-                ) : null}
-              </div>
+              {llmInfo && !llmInfo.configured && (
+                <div className="mt-2 flex items-center justify-end gap-2 px-1 text-[11.5px] text-[var(--color-ink-3)]">
+                  <span>模型未配置</span>
+                  <Button variant="secondary" size="xs" onClick={() => void askLocal()} disabled={busy || !question.trim()}>
+                    改用本地工具回答
+                  </Button>
+                </div>
+              )}
             </div>
           </div>
         </main>
