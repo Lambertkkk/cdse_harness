@@ -1,7 +1,7 @@
 {
   "name": "workbuddy",
   "version": "0.1.0",
-  "description": "复用 WorkBuddy 登录积分：本地桥 scripts/workbuddy_bridge.py 以 OpenAI 兼容端点暴露本机 WorkBuddy CLI 无头对话（token 只在本机服务端读取）。使用前先运行桥的 --check 并完成 CLI 登录（/login），再启动桥。",
+  "description": "复用 WorkBuddy 登录积分：本地桥 scripts/workbuddy_bridge.py 经 scripts/workbuddy_direct.mjs 借用 DSH 的 dsh-connect-workbuddy 插件类（凭据库+上游客户端+shim）直调腾讯云端，不经过 DSH 桥接进程、无需 CLI 登录；前提是本机装有该插件且已登录 WorkBuddy。token 只在本机服务端读取。",
   "provider": {
     "id": "workbuddy",
     "label": "WorkBuddy · 积分桥接",

@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""WorkBuddy 积分桥单元/端点测试：假 CLI 回调，不消耗真实积分。"""
+"""WorkBuddy 积分桥单元/端点测试：假直连上游回调，不消耗真实积分。"""
 import importlib.util
 import json
 import pathlib
@@ -15,27 +15,6 @@ wb = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(wb)
 
 
-def test_build_prompt_flattens_and_notes_tools():
-    prompt = wb.build_prompt([
-        {"role": "system", "content": "你是助手"},
-        {"role": "user", "content": "你好"},
-        {"role": "assistant", "content": "你好，有什么可以帮你"},
-        {"role": "user", "content": [{"type": "text", "text": "继续"}]},
-    ], has_tools=True)
-    assert "你是助手" in prompt and "助手：你好，有什么可以帮你" in prompt and "继续" in prompt
-    assert "不要输出工具调用" in prompt
-
-
-@pytest.mark.parametrize("raw,expected", [
-    ('{"result": "最终答案"}', "最终答案"),
-    ('{"data": {"content": "嵌套答案"}}', "嵌套答案"),
-    ("纯文本答案", "纯文本答案"),
-    ('{"choices": [{"message": {"content": "ok"}}]}', "ok"),
-])
-def test_parse_cli_output(raw, expected):
-    assert wb.parse_cli_output(raw) == expected
-
-
 def test_ensure_token_creates_and_reuses(tmp_path):
     p = tmp_path / "tok"
     t1 = wb.ensure_token(p)
@@ -46,12 +25,15 @@ def test_ensure_token_creates_and_reuses(tmp_path):
 def bridge_server(monkeypatch):
     calls = {}
 
-    def fake_cli(prompt, model):
-        calls["prompt"] = prompt
+    def fake_upstream(messages, model, tools=None, temperature=None, max_tokens=None):
+        calls["messages"] = messages
         calls["model"] = model
-        return "收到"
+        calls["tools"] = tools
+        return {"id": "chatcmpl-test", "object": "chat.completion", "model": model,
+                "choices": [{"index": 0, "message": {"role": "assistant", "content": "收到"},
+                             "finish_reason": "stop"}]}
 
-    monkeypatch.setattr(wb, "call_workbuddy_cli", fake_cli)
+    monkeypatch.setattr(wb, "call_upstream_chat", fake_upstream)
     srv = wb.make_server("127.0.0.1", 0, token="test-token")
     t = threading.Thread(target=srv.serve_forever, daemon=True)
     t.start()
@@ -78,7 +60,7 @@ def test_chat_completions_shape(bridge_server):
     assert status == 200
     assert doc["choices"][0]["message"]["content"] == "收到"
     assert doc["choices"][0]["message"]["role"] == "assistant"
-    assert calls["model"] == "deepseek-v4-flash" and "在吗" in calls["prompt"]
+    assert calls["model"] == "deepseek-v4-flash" and calls["messages"][0]["content"] == "在吗"
 
 
 def test_wrong_token_rejected(bridge_server):
@@ -105,8 +87,8 @@ def test_llm_error_message_translations():
     refused = urllib.error.URLError(ConnectionRefusedError(10061, "actively refused"))
     msg = HarnessService._llm_error_message(refused, {"plugin": "workbuddy", "base_url": "http://127.0.0.1:18765/v1"})
     assert "scripts/workbuddy_bridge.py" in msg and "10061" not in msg
-    msg2 = HarnessService._llm_error_message(refused, {"plugin": "trae-dsh", "base_url": "http://127.0.0.1:56816/plugins/qdagent-trae-bridge/v2/v1"})
-    assert "DSH" in msg2
+    msg2 = HarnessService._llm_error_message(refused, {"plugin": "trae-dsh", "base_url": "http://127.0.0.1:18766/v1"})
+    assert "trae_bridge.py" in msg2
 
     # 上游 401 → 透传桥的登录指引正文
     body = json.dumps({"error": {"message": "WorkBuddy CLI 未登录，请先 /login"}}).encode()
@@ -166,3 +148,30 @@ def test_call_llm_does_not_retry_when_throttled(monkeypatch):
     with pytest.raises(urllib.error.HTTPError):
         svc._call_llm_with_retry(cfg, [], [], [], on_event=lambda ev: None)
     assert calls["n"] == 1  # 限流不再自动重试，避免加重限流
+
+
+def _spec(*names):
+    return [{"type": "function", "function": {"name": n}} for n in names]
+
+
+def _names(items):
+    return {it["function"]["name"] for it in items}
+
+
+def test_select_tools_by_intent():
+    from cdse_harness.service import HarnessService
+
+    spec = _spec("kb_search", "literature_values", "recommend_ligands", "model_train", "model_suggest",
+                 "gamut_calculate", "comsol_geom_add_primitive", "plot_data", "spectra_fit")
+    # 配体问题：保留配体/知识库组，滤掉建模与 COMSOL
+    got = _names(HarnessService._select_tools("筛选 COC 钝化配体并给验证方案", spec))
+    assert {"recommend_ligands", "kb_search", "literature_values"} <= got
+    assert "model_train" not in got and "comsol_geom_add_primitive" not in got and "gamut_calculate" not in got
+    # 建模问题：保留建模组，滤掉色域
+    got2 = _names(HarnessService._select_tools("用这个CSV建模并预测下一批实验", spec))
+    assert {"model_train", "model_suggest"} <= got2 and "gamut_calculate" not in got2
+    # COMSOL 前缀组
+    got3 = _names(HarnessService._select_tools("用 COMSOL 做温度场仿真", spec))
+    assert "comsol_geom_add_primitive" in got3 and "model_train" not in got3
+    # 无意图命中 → 回退全量
+    assert len(HarnessService._select_tools("你好", spec)) == len(spec)

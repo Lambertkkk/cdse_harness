@@ -1,15 +1,15 @@
 {
   "name": "trae-dsh",
   "version": "0.1.0",
-  "description": "复用 DSH 的 Trae 渠道（dsh-connect-trae 插件）与 qdagent-trae-bridge 本地端点；token 只在本机服务端读取，不经过界面、不写日志。",
+  "description": "直连本地登录态（不经 DSH 桥接进程）：scripts/trae_bridge.py 以 SOLO llm_utils_chat 直调 Trae 云端，读 ~/.dsh/.trae-auth.cn.json 登录凭据；桥 token 只在本机服务端读取，不经过界面、不写日志。需先运行桥（python scripts/trae_bridge.py）。",
   "provider": {
     "id": "trae",
-    "label": "Trae · DSH 桥接",
-    "baseURL": "http://127.0.0.1:56816/plugins/qdagent-trae-bridge/v2/v1",
+    "label": "Trae · 直连（本地登录态）",
+    "baseURL": "http://127.0.0.1:18766/v1",
     "defaultModel": "deepseek-v4.1-flash",
     "keyEnv": "TRAE_BRIDGE_TOKEN",
     "auth": {
-      "file": "~/.dsh/.qdagent-bridge-token",
+      "file": "~/.cdse-harness/trae-bridge-token",
       "format": "raw"
     },
     "models": [

@@ -1,21 +1,15 @@
 # -*- coding: utf-8 -*-
-"""WorkBuddy 积分桥（本地 OpenAI 兼容端点）。
+"""WorkBuddy 积分桥（本地 OpenAI 兼容端点，直连本地登录态）。
 
-原理与 DSH 的 dsh-connect-workbuddy 同路：把 WorkBuddy 登录积分包成
-GET /v1/models + POST /v1/chat/completions 给上层（本 harness 的插件机制）。
-不同点：DSH 插件在宿主进程内直调云端、shim 端口/密钥随机且不外泄；
-本桥是独立小进程，用 WorkBuddy 自带 CLI 的无头模式（-p）完成对话，
-因此不需要（也拿不到）桌面端的加密登录令牌。
-
-限制（诚实标注）：
-- CLI 无头模式没有 function-calling 透传：上层传 tools 时桥会提示模型
-  直接文字作答，回复不含 tool_calls。适合自由问答/RAG，不适合让
-  WorkBuddy 模型驱动 harness 的工具循环（工具任务请用 Trae 插件）。
-- 使用前需 WorkBuddy CLI 登录一次（命令见 --check 输出）；桌面端登录
-  与 CLI 登录是两套凭据，积分账户相同的前提下 CLI 登录后即走你的积分。
+模仿 DSH 的 dsh-connect-workbuddy，但不经过 DSH 桥接：
+每请求 spawn scripts/workbuddy_direct.mjs，后者 import 本机安装的插件包类
+（WorkBuddyCredentialStore / WorkBuddyUpstreamClient / createWorkBuddyShim），
+用插件自己的凭据解析+自刷新+设备身份直调腾讯云端 /v2/chat/completions，
+支持 tools/tool_calls 透传。模型列表读安装目录 product.json（过滤图像/视频）。
 
 仅监听回环；Bearer token 自动生成在 ~/.cdse-harness/workbuddy-bridge-token，
 与 .harness/plugins/workbuddy/plugin.json 的 auth.file 对应，harness 服务端读取。
+前提：本机装有 WorkBuddy 桌面端（或 DSH 的 dsh-connect-workbuddy 插件）且已登录。
 """
 from __future__ import annotations
 
@@ -125,93 +119,45 @@ def list_models(lite: pathlib.Path | None = None) -> list[dict]:
     return list(STATIC_MODELS)
 
 
-def build_prompt(messages: list, has_tools: bool = False) -> str:
-    parts: list[str] = []
-    for m in messages or []:
-        if not isinstance(m, dict):
-            continue
-        role = str(m.get("role") or "user")
-        content = m.get("content")
-        if isinstance(content, list):
-            content = "\n".join(str(c.get("text") or "") for c in content if isinstance(c, dict))
-        text = str(content or "").strip()
-        if not text:
-            continue
-        if role == "system":
-            parts.append(text)
-        elif role == "assistant":
-            parts.append(f"助手：{text}")
-        else:
-            parts.append(f"用户：{text}")
-    prompt = "\n\n".join(parts)
-    if has_tools:
-        prompt += ("\n\n注意：你当前无法调用外部工具，请不要输出工具调用，"
-                   "直接用文字给出你能给出的最终回答；需要计算数值时说明依据与不确定性，不要编造。")
-    return prompt
+HELPER = pathlib.Path(__file__).resolve().parents[1] / "scripts" / "workbuddy_direct.mjs"
 
 
-def parse_cli_output(stdout: str) -> str:
-    """--output-format json 的形状不稳定，递归找第一条像最终答案的长字符串。"""
-    text = (stdout or "").strip()
-    if not text:
-        return ""
-    try:
-        doc = json.loads(text)
-    except Exception:
-        return text
-    keys = ("result", "text", "content", "answer", "response", "output", "message")
-
-    def dig(o):
-        if isinstance(o, dict):
-            for k in keys:
-                v = o.get(k)
-                if isinstance(v, str) and v.strip():
-                    return v.strip()
-            for v in o.values():
-                got = dig(v)
-                if got:
-                    return got
-        elif isinstance(o, list):
-            for v in o:
-                got = dig(v)
-                if got:
-                    return got
-        return ""
-    return dig(doc) or text
-
-
-def login_hint(node: str | None, lite: pathlib.Path | None) -> str:
-    if node and lite:
-        return (f"WorkBuddy CLI 未登录或登录已失效。请运行 `{node} {lite}` 打开交互界面，"
-                "输入 /login 完成登录后重试（桌面端登录与 CLI 登录是两套凭据）。")
-    return "未找到 WorkBuddy CLI（node 或 codebuddy-lite-wb.mjs），请先安装 WorkBuddy 桌面端。"
-
-
-def call_workbuddy_cli(prompt: str, model: str | None) -> str:
-    node, lite = find_node(), find_lite()
-    if not node or lite is None:
-        raise BridgeError(503, login_hint(node, lite), "workbuddy_cli_missing")
-    args = [node, str(lite), "-p", prompt, "--output-format", "json", "--tools", ""]
-    if model and model != "default":
-        args += ["--model", model]
+def call_upstream_chat(messages, model, tools=None, temperature=None, max_tokens=None) -> dict:
+    """spawn 直连 helper 完成一次对话，返回组装好的 OpenAI 响应 dict（原样透传给 harness）。"""
+    node = find_node()
+    if not node or not HELPER.exists():
+        raise BridgeError(503, "未找到 node 或 scripts/workbuddy_direct.mjs（WorkBuddy 直连 helper 不可用）。", "workbuddy_helper_missing")
+    payload = {"model": model, "messages": messages}
+    if tools:
+        payload["tools"] = tools
+    if temperature is not None:
+        payload["temperature"] = temperature
+    if max_tokens is not None:
+        payload["max_tokens"] = max_tokens
     timeout = int(os.environ.get("WB_BRIDGE_TIMEOUT_S") or "300")
-    cwd = tempfile.mkdtemp(prefix="wb-bridge-")
     with _CLI_LOCK:
         try:
-            r = subprocess.run(args, cwd=cwd, capture_output=True, timeout=timeout)
+            r = subprocess.run([node, str(HELPER)], input=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
+                               capture_output=True, timeout=timeout)
         except subprocess.TimeoutExpired:
-            raise BridgeError(504, f"WorkBuddy CLI 超过 {timeout}s 未返回。", "timeout") from None
-    out = r.stdout.decode("utf-8", errors="ignore")
-    err = r.stderr.decode("utf-8", errors="ignore")
-    if "Authentication required" in err or "Authentication required" in out:
-        raise BridgeError(401, login_hint(node, lite), "unauthorized")
-    if r.returncode != 0:
-        detail = (err or out).strip()[-600:]
-        raise BridgeError(502, f"WorkBuddy CLI 调用失败（rc={r.returncode}）：{detail}", "upstream_error")
-    answer = parse_cli_output(out)
-    if not answer:
-        raise BridgeError(502, "WorkBuddy CLI 返回了空答案。", "upstream_error")
-    return answer
+            raise BridgeError(504, f"WorkBuddy 直连调用超过 {timeout}s 未返回。", "timeout") from None
+    out = r.stdout.decode("utf-8", errors="ignore").strip()
+    doc = None
+    try:
+        doc = json.loads(out.splitlines()[-1]) if out else None
+    except Exception:
+        doc = None
+    if isinstance(doc, dict) and isinstance(doc.get("error"), dict):
+        err = doc["error"]
+        try:
+            status = int(err.get("code") or 502)
+        except Exception:
+            status = 502
+        raise BridgeError(status, str(err.get("message") or "WorkBuddy 上游错误"), str(err.get("type") or "upstream_error"))
+    if r.returncode != 0 or doc is None:
+        detail = (r.stderr.decode("utf-8", errors="ignore") or out).strip()[-600:]
+        raise BridgeError(502, f"WorkBuddy 直连 helper 失败（rc={r.returncode}）：{detail}", "upstream_error")
+    return doc
 
 
 def make_server(host: str = HOST, port: int = DEFAULT_PORT, token: str | None = None):
@@ -263,17 +209,12 @@ def make_server(host: str = HOST, port: int = DEFAULT_PORT, token: str | None = 
             if not messages:
                 return self._error(400, "messages is required", "invalid_request")
             model = str(doc.get("model") or "deepseek-v4-flash")
-            prompt = build_prompt(messages, has_tools=bool(doc.get("tools")))
             try:
-                text = call_workbuddy_cli(prompt, model)
+                resp_doc = call_upstream_chat(messages, model, doc.get("tools"),
+                                              doc.get("temperature"), doc.get("max_tokens"))
             except BridgeError as e:
                 return self._error(e.status, e.message, e.kind)
-            return self._send(200, {
-                "id": "chatcmpl-workbuddy", "object": "chat.completion",
-                "created": int(time.time()), "model": model,
-                "choices": [{"index": 0, "message": {"role": "assistant", "content": text},
-                             "finish_reason": "stop"}],
-            })
+            return self._send(200, resp_doc)
 
     return ThreadingHTTPServer((host, port), Handler)
 
@@ -282,12 +223,14 @@ def check() -> int:
     node, lite = find_node(), find_lite()
     print(f"token file : {TOKEN_FILE} ({'exists' if TOKEN_FILE.exists() else 'will be created on bridge start'})")
     print(f"node       : {node or 'NOT FOUND'}")
-    print(f"workbuddy cli: {lite or 'NOT FOUND'}")
-    if node and lite:
+    print(f"helper     : {HELPER} ({'exists' if HELPER.exists() else 'MISSING'})")
+    print(f"product.json via lite: {lite or 'NOT FOUND'}")
+    if node and HELPER.exists():
         print(f"models     : {len(list_models(lite))} available")
-        print(f"login hint : run `{node} {lite}` then /login (CLI 登录与桌面端登录是两套凭据)")
+        print("auth       : 直读本地登录态（DSH 插件 vault / WorkBuddy 桌面端文件），无需 CLI 登录；"
+              "若网关返回 401 说明登录态已轮换，请在桌面端重新登录")
         return 0
-    print("hint: 先安装 WorkBuddy 桌面端，或用 WB_NODE / WB_CLI 环境变量指定路径。")
+    print("hint: 先安装 WorkBuddy 桌面端（或 DSH 的 dsh-connect-workbuddy 插件），或用 WB_NODE 环境变量指定 node。")
     return 1
 
 

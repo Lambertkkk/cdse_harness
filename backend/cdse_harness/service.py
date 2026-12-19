@@ -709,9 +709,9 @@ class HarnessService:
                 if plugin == "workbuddy" or "18765" in base:
                     return ("WorkBuddy 桥未启动（127.0.0.1:18765 连接拒绝）。"
                             "请先运行：python scripts/workbuddy_bridge.py，再在顶栏选 WorkBuddy 插件重试。")
-                if "qdagent-trae-bridge" in base or plugin == "trae-dsh":
-                    return ("Trae 桥连接拒绝：DSH 可能未启动（桥挂在 DSH 的 Web 服务上）。"
-                            "请先启动 DSH 后重试。")
+                if "qdagent-trae-bridge" in base or plugin == "trae-dsh" or "18766" in base:
+                    return ("Trae 直连桥未启动（127.0.0.1:18766 连接拒绝）。"
+                            "请先运行：python scripts/trae_bridge.py，再在顶栏选 Trae 插件重试。")
                 return f"模型端点连接拒绝（{base}）：请确认对应桥接/服务已启动后重试。"
             if "timed out" in str(reason).lower() or isinstance(reason, TimeoutError):
                 return f"模型端点请求超时（{base}）：桥或上游繁忙，可稍后重试；长对话可点停止后重发。"
@@ -1074,6 +1074,66 @@ class HarnessService:
                 raise
         raise last_exc  # pragma: no cover
 
+    # 按问题关键词筛选本轮工具集：82 个工具全量定义体积大（拖慢/触发上游限流），
+    # 核心工具常驻，其余按意图分组；无命中或 QD_LLM_ALL_TOOLS=1 时回退全量。
+    _CORE_TOOLS = {"kb_search", "literature_values", "analyze_ligand", "recommend_ligands",
+                   "search_literature", "material_info", "predict_recipe", "inverse_design"}
+    _TOOL_GROUPS = [
+        (("建模", "训练", "模型", "预测", "下一批", "主动学习", "数据文件", "回归"),
+         {"data_files", "data_describe", "data_upload_text", "model_train", "model_auto", "model_list",
+          "model_predict", "model_suggest", "model_delete", "recipes_search", "evaluate_recipe_model"}),
+        (("光谱", "拟合", "粒径", "尺寸", "吸收", "发射峰", "半峰宽", "斯托克斯", "stokes"),
+         {"spectra_fit", "spectra_batch", "brus_size", "fit_spectrum_csv", "recipes_search",
+          "predict_recipe", "inverse_design"}),
+        (("画图", "绘图", "出图", "作图", "帕累托", "pareto", "曲线图", "图表"),
+         {"plot_data", "plot_list", "digitize_trace", "mechanism_diagram"}),
+        (("配体", "钝化", "筛选", "包覆", "表面", "ligand", "交换"),
+         {"analyze_ligand", "recommend_ligands", "ligand_card", "ligand_3d", "surface_geometry",
+          "coordination_estimate", "ligand_cross_section", "ligand_packing_compare", "export_dft_ready",
+          "list_ligands"}),
+        (("文献", "论文", "期刊", "doi", "发论文", "投稿", "审稿", "自检", "够不够发"),
+         {"kb_search", "literature_values", "search_literature", "search_patents", "literature_extract",
+          "literature_list", "literature_approve", "catalog_overview", "catalog_films", "catalog_samples",
+          "litlib_scan", "litlib_import", "litlib_import_ris", "litlib_import_oa", "litlib_coverage", "litlib_search"}),
+        (("批次", "实验记录", "样品", "谱系", "成膜", "薄膜"),
+         {"notebook_add_batch", "notebook_add_char", "notebook_query", "notebook_list",
+          "catalog_overview", "catalog_films", "catalog_samples", "catalog_add_sample", "catalog_import_qdlab"}),
+        (("色域", "cie", "bt.2020", "gamut", "色坐标"),
+         {"gamut_calculate", "gamut_selfcheck"}),
+        (("读图", "数字化", "digitize"),
+         {"digitize_trace"}),
+        (("结构", "3d", "构象", "dft", "xtb", "几何", "覆盖率", "位阻"),
+         {"ligand_3d", "surface_geometry", "coordination_estimate", "ligand_cross_section",
+          "ligand_packing_compare", "export_dft_ready", "xtb_doctor", "xtb_run"}),
+        (("comsol", "仿真", "有限元", "温度场", "传热"),
+         set()),  # comsol_ 前缀单独匹配（见 _select_tools）
+    ]
+
+    @staticmethod
+    def _tool_name(spec_item) -> str:
+        fn = (spec_item.get("function") or {}) if isinstance(spec_item, dict) else {}
+        return str(fn.get("name") or (spec_item.get("name") if isinstance(spec_item, dict) else "") or "")
+
+    @classmethod
+    def _select_tools(cls, question: str, spec: list) -> list:
+        if os.environ.get("QD_LLM_ALL_TOOLS") == "1":
+            return spec
+        q = (question or "").lower()
+        keep = set(cls._CORE_TOOLS)
+        for keywords, names in cls._TOOL_GROUPS:
+            if any(k in q for k in keywords):
+                keep |= names
+        if any(k in q for k in ("comsol", "仿真", "有限元", "温度场", "传热")):
+            keep |= {"__comsol_prefix__"}
+        if keep == set(cls._CORE_TOOLS):
+            return spec  # 无意图命中：回退全量，避免通用问题选不到工具
+        out = []
+        for item in spec:
+            name = cls._tool_name(item)
+            if name in keep or ("__comsol_prefix__" in keep and name.startswith("comsol_")):
+                out.append(item)
+        return out or spec
+
     def _call_llm(self, cfg, messages, tools):
         body = {"model": cfg["model"], "messages": messages, "tools": tools, "temperature": 0.1}
         req = urllib.request.Request(cfg["base_url"].rstrip("/") + "/chat/completions",
@@ -1148,7 +1208,7 @@ class HarnessService:
                     {"role": "user", "content": q}]
         if kb_hits:
             self._emit(events, "rag_context", on_event=on_event, hits=kb_hits)
-        tools = self.agent.registry.spec()
+        tools = self._select_tools(q, self.agent.registry.spec())
         tool_results = []
         for _ in range(max_steps):
             data, streamed = self._call_llm_with_retry(cfg, messages, tools, events, on_event)

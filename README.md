@@ -72,7 +72,7 @@ python -m cdse_harness.server 8777
 
 ```powershell
 $env:PYTHONPATH="backend"; $env:PYTHONIOENCODING="utf-8"
-python -m pytest tests -q        # 175 passed
+python -m pytest tests -q        # 177 passed
 npm run test:frontend             # vitest 30 passed（布局/自定义模型/导出/缩放/trace 等纯逻辑）
 npx tsc --noEmit && npx vite build
 ```
@@ -86,11 +86,11 @@ npx tsc --noEmit && npx vite build
   "name": "trae-dsh",
   "provider": {
     "id": "trae",
-    "label": "Trae · DSH 桥接",
-    "baseURL": "http://127.0.0.1:56816/plugins/qdagent-trae-bridge/v2/v1",
+    "label": "Trae · 直连（本地登录态）",
+    "baseURL": "http://127.0.0.1:18766/v1",
     "defaultModel": "deepseek-v4.1-flash",
     "keyEnv": "TRAE_BRIDGE_TOKEN",
-    "auth": { "file": "~/.dsh/.qdagent-bridge-token", "format": "raw" },
+    "auth": { "file": "~/.cdse-harness/trae-bridge-token", "format": "raw" },
     "models": [{ "id": "deepseek-v4.1-flash", "label": "DeepSeek-V4.1-Flash" }]
   }
 }
@@ -99,19 +99,18 @@ npx tsc --noEmit && npx vite build
 - 环境变量 `QD_LLM_API_KEY` / `QD_LLM_BASE_URL` / `QD_LLM_MODEL` 优先级最高（简单直配）。
 - 插件 `auth.file` 声明本机登录文件读取方式（`raw` 或 `json` + `field` 路径），token 只在本地服务端读取、不进界面、不写日志。
 - `baseURL` 仅允许 https 或回环 http。
-- 本机 Trae 登录态：经 DSH 的 `dsh-connect-trae` 插件 + `qdagent-trae-bridge`（挂在 DSH Web 上的受令牌保护 OpenAI 兼容端点），
-  不直接读 Trae 登录文件、不伪造接口；Token/积分由 DSH Trae 插件管理。
+- 本机 Trae 登录态（直连，不经过 DSH 桥接进程）：`scripts/trae_bridge.py`（默认 `127.0.0.1:18766`）经 `scripts/trae_direct.mjs` 读 DSH 插件维护的登录凭据文件 `~/.dsh/.trae-auth.cn.json`，按 DSH 的 `dsh-connect-trae` 同款方式直调 SOLO `llm_utils_chat` 云端（Cloud-IDE-JWT + 设备身份头），支持 tools/tool_calls；模型列表来自 solo.trae.cn 实时目录（失败回退插件清单）。启动：`python scripts/trae_bridge.py`（`--check` 只查凭据/目录不调用模型）；限流（4011）时桥提示稍后再试且不自动重试。
 - 未配置模型时 `/api/chat` 明确报错，不静默回落离线规则路由（旧 `mode=offline_fallback` 已移除）。
 
 ### WorkBuddy 积分插件（本地桥）
 
-DSH 的 `dsh-connect-workbuddy` 在宿主进程内直调 WorkBuddy 云端并起随机端口 shim（密钥不外泄，外部不可直连）；本项目的等价实现是独立本地桥 `scripts/workbuddy_bridge.py`：以 OpenAI 兼容端点（`GET /v1/models`、`POST /v1/chat/completions`，默认 `127.0.0.1:18765`）驱动 WorkBuddy CLI 无头模式（`-p`，用登录积分作答），模型列表读取安装目录 `product.json`（58 个中过滤图像/视频类后 52 个对话模型）。步骤：
+DSH 的 `dsh-connect-workbuddy` 在宿主进程内直调 WorkBuddy 云端并起随机端口 shim（密钥不外泄，外部不可直连）；本项目的等价实现是独立本地桥 `scripts/workbuddy_bridge.py`（默认 `127.0.0.1:18765`）：每请求 spawn `scripts/workbuddy_direct.mjs`，直接 import 本机安装的插件包类（`WorkBuddyCredentialStore`/`WorkBuddyUpstreamClient`/`createWorkBuddyShim`）组装同款 shim 后调用 `/v1/chat/completions`——凭据读取（含刷新）、设备身份与网关头全由插件代码完成，支持 tools/tool_calls 透传。模型列表读取安装目录 `product.json`（58 个中过滤图像/视频类后 52 个对话模型）。步骤：
 
-1. 一次登录：`python scripts/workbuddy_bridge.py --check` 查看自动发现的 node/CLI 路径；运行打印出的 CLI 命令进入交互界面输入 `/login`（CLI 登录与桌面端登录是两套凭据，积分同一账户）。
-2. 启动桥：`python scripts/workbuddy_bridge.py`（token 自动写入 `~/.cdse-harness/workbuddy-bridge-token`，与 `.harness/plugins/workbuddy/plugin.json` 一致；可用 `WB_NODE`/`WB_CLI`/`WB_BRIDGE_PORT` 覆盖发现结果）。
-3. 在顶栏插件下拉选「WorkBuddy · 积分桥接」，再选模型即可对话；未登录时桥返回 401 并给出登录命令。
+1. 检查：`python scripts/workbuddy_bridge.py --check`（看 node/helper/插件包发现结果，不调用模型）。
+2. 启动桥：`python scripts/workbuddy_bridge.py`（token 自动写入 `~/.cdse-harness/workbuddy-bridge-token`，与 `.harness/plugins/workbuddy/plugin.json` 一致；可用 `WB_NODE`/`WB_PLUGIN_DIR`/`WB_BRIDGE_PORT` 覆盖）。
+3. 在顶栏插件下拉选「WorkBuddy · 积分桥接」，再选模型即可对话。前提是本机装有该 DSH 插件且 WorkBuddy 已登录（桌面端或插件 OAuth 任一登录态均可，凭据由插件类解析并自刷新）。
 
-限制：CLI 无头模式不支持 function-calling 透传，WorkBuddy 模型不会驱动 harness 工具执行（需工具/计算的任务请用 Trae 插件）；桥串行调用 CLI，长对话延迟高于云端直调。
+限制：独立进程组装的 shim 与 DSH 宿主内实例是两个会话，网关可能对新会话做边缘风控（表现为 401「边缘拒绝」）；遇到时稍后再试或在桌面端重新登录刷新令牌。桥串行调用，长对话延迟高于云端直调。
 
 ## 工具清单（58 个领域工具 + 24 个 COMSOL MCP 工具）
 
@@ -364,6 +363,6 @@ backend/cdse_harness/   服务与工具层
 .harness/plugins/       plugin.json 模型服务商插件
 examples/qd_lab/        教学示例数据（Manual v2 配套，合成）
 data/                   词表/证据子集/专利样本/CdSe_ML 参考数据
-tests/                  pytest 175 passed（+ vitest 30 例：npm run test:frontend）
+tests/                  pytest 177 passed（+ vitest 30 例：npm run test:frontend）
 docs/review-2026-12-17.md  接续审查：需求合理性、架构与前端缺陷清单（含已修复/待办）
 ```
