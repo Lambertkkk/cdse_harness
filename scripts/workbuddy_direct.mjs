@@ -92,6 +92,23 @@ async function main() {
     cnBase: () => "",
   });
   const store = new WorkBuddyCredentialStore({ region: "cn", refresh: (c) => client.refreshToken(c) });
+  // 锁定最新刷新的 vault 账号（与宿主内选中账号一致；文件副本会被宿主会话轮换，未选账号时 store 默认跟桌面端当前登录）
+  try {
+    let bestId = null, bestAt = -1;
+    for (const dir of [join(homedir(), ".dsh", "workbuddy-vault", "cn"), join(homedir(), ".dsh", "workbuddy-vault")]) {
+      let names = [];
+      try { names = readdirSync(dir).filter((n) => n.endsWith(".json")); } catch { continue; }
+      for (const name of names) {
+        try {
+          const doc = JSON.parse(readFileSync(join(dir, name), "utf8"));
+          const at = Number(doc.refreshedAtMs || 0);
+          if (doc.accountId && at > bestAt) { bestAt = at; bestId = String(doc.accountId); }
+        } catch {}
+      }
+    }
+    if (bestId && typeof store.selectAccount === "function") store.selectAccount(bestId);
+    if (process.env.WB_DEBUG_RAW) process.stderr.write(`WB selectAccount best=${bestId} at=${bestAt} selected=${store.selectedAccountId?.()}\n`);
+  } catch {}
   const catalog = new WorkBuddyCatalog("cn");
   const shim = createWorkBuddyShim({ store, client, catalog, logger: { warn() {}, error() {}, info() {} } });
 
