@@ -113,3 +113,56 @@ def test_llm_error_message_translations():
     http_err = urllib.error.HTTPError("http://127.0.0.1:18765/v1/chat/completions", 401, "Unauthorized", {}, io.BytesIO(body))
     msg3 = HarnessService._llm_error_message(http_err, {"plugin": "workbuddy", "base_url": "http://127.0.0.1:18765/v1"})
     assert "401" in msg3 and "/login" in msg3
+
+    # 502 嵌套 JSON 报错 → 剥出内层信息并附重试提示
+    body2 = json.dumps({"error": {"message": '502: {"message":"transport error: TypeError: fetch failed [ECONNRESET]","type":"server"}'}}).encode()
+    err502 = urllib.error.HTTPError("http://127.0.0.1:56816/v1/chat/completions", 502, "Bad Gateway", {}, io.BytesIO(body2))
+    msg4 = HarnessService._llm_error_message(err502, {"plugin": "trae-dsh", "base_url": "http://127.0.0.1:56816/v1"})
+    assert "ECONNRESET" in msg4 and "自动重试" in msg4 and '"message"' not in msg4
+
+
+def test_call_llm_retries_once_on_transient_502(monkeypatch):
+    import io
+    import urllib.error
+
+    from cdse_harness.service import HarnessService
+
+    svc = HarnessService()
+    calls = {"n": 0}
+
+    def flaky_stream(cfg, messages, tools, events, on_event):
+        calls["n"] += 1
+        if calls["n"] == 1:
+            body = json.dumps({"error": {"message": "transport error: ECONNRESET"}}).encode()
+            raise urllib.error.HTTPError(cfg["base_url"], 502, "Bad Gateway", {}, io.BytesIO(body))
+        return {"choices": [{"message": {"content": "收到"}}]}
+
+    monkeypatch.setattr(svc, "_call_llm_stream", flaky_stream)
+    monkeypatch.setattr("time.sleep", lambda *_a: None)
+    cfg = {"plugin": "trae-dsh", "base_url": "http://127.0.0.1:56816/v1", "model": "deepseek-v4.1-flash", "api_key": "x"}
+    data, streamed = svc._call_llm_with_retry(cfg, [], [], [], on_event=lambda ev: None)
+    assert calls["n"] == 2 and streamed is True
+    assert data["choices"][0]["message"]["content"] == "收到"
+
+
+def test_call_llm_does_not_retry_when_throttled(monkeypatch):
+    import io
+    import urllib.error
+
+    import pytest
+
+    from cdse_harness.service import HarnessService
+
+    svc = HarnessService()
+    calls = {"n": 0}
+
+    def throttled(cfg, messages, tools, events, on_event):
+        calls["n"] += 1
+        body = json.dumps({"error": {"message": "Trae throttled · Trae code 4011 · rate limit"}}).encode()
+        raise urllib.error.HTTPError(cfg["base_url"], 502, "Bad Gateway", {}, io.BytesIO(body))
+
+    monkeypatch.setattr(svc, "_call_llm_stream", throttled)
+    cfg = {"plugin": "trae-dsh", "base_url": "http://127.0.0.1:56816/v1", "model": "deepseek-v4.1-flash", "api_key": "x"}
+    with pytest.raises(urllib.error.HTTPError):
+        svc._call_llm_with_retry(cfg, [], [], [], on_event=lambda ev: None)
+    assert calls["n"] == 1  # 限流不再自动重试，避免加重限流

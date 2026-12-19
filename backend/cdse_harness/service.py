@@ -686,12 +686,23 @@ class HarnessService:
         if isinstance(exc, _ue.HTTPError):
             detail = ""
             try:
-                raw = exc.read().decode("utf-8", "ignore")
+                raw = getattr(exc, "_detail", None) or exc.read().decode("utf-8", "ignore")
                 doc = json.loads(raw)
                 detail = str(((doc.get("error") or {}).get("message")) or doc.get("message") or raw)[:400]
+                # 桥把上游报错再包一层 JSON（如 502: {"message":"transport error: ...ECONNRESET"}）→ 剥出来
+                import re as _re
+                m = _re.match(r"^\d{3}:\s*(\{.*\})$", detail, _re.S)
+                if m:
+                    try:
+                        inner = json.loads(m.group(1))
+                        detail = str(inner.get("message") or detail)
+                    except Exception:  # noqa: BLE001
+                        pass
             except Exception:  # noqa: BLE001
                 detail = ""
-            return f"LLM 调用失败（HTTP {exc.code}）：{detail or exc.reason or exc}"
+            hint = ("（上游传输中断，通常会自动重试一次；若反复出现请稍后重试或换一个模型）"
+                    if "ECONNRESET" in detail or "transport error" in detail else "")
+            return f"LLM 调用失败（HTTP {exc.code}）：{detail or exc.reason or exc}{hint}"
         if isinstance(exc, _ue.URLError):
             reason = exc.reason
             if isinstance(reason, ConnectionRefusedError) or "Connection refused" in str(reason) or "10061" in str(reason):
@@ -952,7 +963,7 @@ class HarnessService:
                                      headers={"Content-Type": "application/json",
                                               "Authorization": f"Bearer {cfg['api_key']}"})
         try:
-            resp = urllib.request.urlopen(req, timeout=180)
+            resp = urllib.request.urlopen(req, timeout=300)
         except urllib.error.HTTPError as exc:
             if exc.code in (400, 404, 422):
                 return None
@@ -1019,13 +1030,57 @@ class HarnessService:
                 message["tool_calls"] = [tool_acc[k] for k in sorted(tool_acc)]
             return {"choices": [{"message": message}]}
 
+    def _call_llm_with_retry(self, cfg, messages, tools, events, on_event):
+        """调 LLM 并对上游瞬时故障（502/503/504/429、连接重置/超时）自动重试一次。
+
+        流式路径若已 emit 过增量则不重试（避免重复文本）；WorkBuddy 桥不重试
+        （其 CLI 一次调用即可能计费，失败多为未登录等确定性错误）。"""
+        import urllib.error as _ue
+
+        def _transient(exc):
+            if isinstance(exc, _ue.HTTPError):
+                return exc.code in (429, 502, 503, 504)
+            if isinstance(exc, _ue.URLError):
+                r = str(exc.reason)
+                return "Connection reset" in r or "ECONNRESET" in r or isinstance(exc.reason, (ConnectionResetError, TimeoutError))
+            return False
+
+        last_exc = None
+        for attempt in range(2):
+            before = len(events)
+            try:
+                if on_event is not None:
+                    data = self._call_llm_stream(cfg, messages, tools, events, on_event)
+                    if data is None:  # 桥接拒绝 stream 参数且未真正推理 -> 回退整包（不重复计费）
+                        data = self._call_llm(cfg, messages, tools)
+                        return data, False
+                    return data, True
+                return self._call_llm(cfg, messages, tools), False
+            except Exception as exc:  # noqa: BLE001
+                last_exc = exc
+                throttled = False
+                if isinstance(exc, _ue.HTTPError):
+                    try:
+                        raw = exc.read().decode("utf-8", "ignore")
+                        exc._detail = raw  # 供 _llm_error_message 复用（fp 已读完）
+                        throttled = "4011" in raw or "throttl" in raw.lower() or "rate limit" in raw.lower()
+                    except Exception:  # noqa: BLE001
+                        pass
+                already_streamed = any(e.get("type") in ("message_delta", "reasoning_delta") for e in events[before:])
+                # 限流时立即重试只会加重（实测 4011），直接失败并提示稍后再试
+                if attempt == 0 and not throttled and not already_streamed and (cfg.get("plugin") != "workbuddy") and _transient(exc):
+                    time.sleep(2)
+                    continue
+                raise
+        raise last_exc  # pragma: no cover
+
     def _call_llm(self, cfg, messages, tools):
         body = {"model": cfg["model"], "messages": messages, "tools": tools, "temperature": 0.1}
         req = urllib.request.Request(cfg["base_url"].rstrip("/") + "/chat/completions",
                                      data=json.dumps(body).encode("utf-8"),
                                      headers={"Content-Type": "application/json",
                                               "Authorization": f"Bearer {cfg['api_key']}"})
-        with urllib.request.urlopen(req, timeout=120) as resp:
+        with urllib.request.urlopen(req, timeout=300) as resp:
             return json.loads(resp.read().decode("utf-8"))
 
     def _kb_search(self, query, limit=6, source_type=None):
@@ -1096,15 +1151,7 @@ class HarnessService:
         tools = self.agent.registry.spec()
         tool_results = []
         for _ in range(max_steps):
-            streamed = False
-            if on_event is not None:
-                data = self._call_llm_stream(cfg, messages, tools, events, on_event)
-                if data is None:  # 桥接拒绝 stream 参数且未真正推理 -> 回退整包（不重复计费）
-                    data = self._call_llm(cfg, messages, tools)
-                else:
-                    streamed = True
-            else:
-                data = self._call_llm(cfg, messages, tools)
+            data, streamed = self._call_llm_with_retry(cfg, messages, tools, events, on_event)
             msg = data["choices"][0]["message"]
             messages.append(msg)
             calls = msg.get("tool_calls") or []
