@@ -509,7 +509,6 @@ export function App() {
             </Select>
           </Tip>
           )}
-          <Tip label="切换模型（Trae/WorkBuddy 均可自定义添加模型 ID）">
             <Select value={model} onValueChange={chooseModel}>
               <SelectTrigger className="max-w-[250px] font-medium text-[var(--color-ink)]">
                 <SelectValue placeholder={modelsBusy ? "加载模型…" : "无可用模型"} />
@@ -522,7 +521,6 @@ export function App() {
                 <SelectItem value={CUSTOM_MODEL_VALUE} className="text-[var(--color-ink-2)]">＋ 自定义模型…</SelectItem>
               </SelectContent>
             </Select>
-          </Tip>
         </div>
         <div className="ml-auto flex items-center gap-4 text-[11.5px] text-[var(--color-ink-3)]">
           <Tip label={leftCollapsed ? "展开左侧会话栏" : "收起左侧会话栏（给对话与图腾宽）"}>
