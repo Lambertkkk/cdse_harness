@@ -67,6 +67,7 @@ def test_models_endpoint(bridge_server):
     port, _ = bridge_server
     status, doc = _req(port, "/v1/models")
     assert status == 200 and doc["data"][0]["id"] == "glm-5.3"
+    assert doc["data"][0].get("name")
 
 
 def test_fallback_models_from_manifest(monkeypatch):

@@ -130,7 +130,15 @@ def fetch_remote_catalog() -> tuple[list[dict], dict[str, str]]:
                 continue
             channels.setdefault(str(name), set()).add(fn)
             if name not in seen:
-                seen[name] = {"id": str(name), "name": str(m.get("display_name") or name)}
+                display = str(m.get("display_name") or name)
+                # 倍率在 features.consumption_rate.data.rate（与 DSH 桥显示的 · x0.12 同源），拼到显示名尾部
+                try:
+                    rate = (json.loads(m.get("features") or "{}").get("consumption_rate") or {}).get("data", {}).get("rate")
+                except Exception:
+                    rate = None
+                if isinstance(rate, (int, float)) and rate > 0:
+                    display = f"{display} · x{rate:g}"
+                seen[name] = {"id": str(name), "name": display}
     channel_map = {}
     for name, fns in channels.items():
         for fn in _CHANNEL_PRIORITY:

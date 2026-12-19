@@ -189,7 +189,7 @@ def make_server(host: str = HOST, port: int = DEFAULT_PORT, token: str | None = 
             if path == "/v1/models":
                 if not self._authed():
                     return self._error(401, "missing or invalid Authorization bearer", "unauthorized")
-                data = [{"id": m["id"], "object": "model", "created": 0, "owned_by": "workbuddy"}
+                data = [{"id": m["id"], "name": m.get("name") or m["id"], "object": "model", "created": 0, "owned_by": "workbuddy"}
                         for m in list_models()]
                 return self._send(200, {"object": "list", "data": data})
             return self._error(404, f"no such route: GET {self.path}", "not_found")

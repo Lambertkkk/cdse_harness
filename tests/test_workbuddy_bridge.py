@@ -75,6 +75,8 @@ def test_models_endpoint(bridge_server):
     status, doc = _req(port, "/v1/models")
     assert status == 200 and doc["object"] == "list"
     assert any(m["id"] == "deepseek-v4-flash" for m in doc["data"])
+    # 每条都要有显示名（曾缺 name 字段导致下拉全是小写原始 ID）
+    assert all(m.get("name") for m in doc["data"])
 
 
 def test_llm_error_message_translations():
